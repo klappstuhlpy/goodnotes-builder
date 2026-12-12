@@ -71,6 +71,7 @@ class Ctx:
         self.handwritten = bool(spec.get("handwritten"))
         self.flow = spec.get("text_layout", "flow") == "flow" and not self.handwritten  # flow = body text as typed page text (default); boxes = one movable text box per element
         self.paras = {}; self.flow_closed = set()
+        self.text_up = float(spec.get("text_up", 0))  # lift typed text by this many page units (baseline vs. paper ruling); a pagebreak may set its own
         self.pen_decor = spec.get("decor", "pen") == "pen"
         self.base = ""
         self.mode = spec.get("mode", "card" if spec.get("editable") else "editable")  # editable | card | baked
@@ -330,7 +331,7 @@ def flow_runs(ctx, text, color=None, bold=False):
 
 def add_flow(ctx, el):
     """append the element as paragraphs (style h/s/p/b) of the page's typed text layer"""
-    ps = ctx.paras.setdefault(ctx.pg, []); t = el["type"]; col = el.get("color")
+    ps = ctx.paras.setdefault(ctx.pg, []); t = el["type"]; col = el.get("color"); n0 = len(ps)
     blank = lambda: ps.append(dict(runs=[dict(t="")], style="p"))
     if t == "title":
         ps.append(dict(runs=flow_runs(ctx, el["text"], col), style="h"))
@@ -350,6 +351,11 @@ def add_flow(ctx, el):
         else:
             for ln in el.get("text", "").split("\n"): ps.append(dict(runs=flow_runs(ctx, ln, col), style="p")) if ln else blank()
         blank()
+
+
+def flow_up(ctx, n0):
+    for p_ in ctx.paras[ctx.pg][n0:]:
+        if ctx.text_up: p_["up"] = ctx.text_up
 
 
 def flow_close(ctx, top_gap):
@@ -608,10 +614,12 @@ def main():
     for el in spec["elements"]:
         if el["type"] == "pagebreak":
             ends.append(y); ctx.pg += 1; y = top
+            if "text_up" in el: ctx.text_up = float(el["text_up"])
             if el.get("paper"): page_paper_spec[ctx.pg] = el["paper"]; cur_dims = page_dims(el["paper"], cur_dims)
             ctx.sizes.append(cur_dims); PW, PH = cur_dims["uw"], cur_dims["uh"]
             continue
-        if flow_ok(ctx, el): add_flow(ctx, el); continue
+        if flow_ok(ctx, el):
+            n0 = len(ctx.paras.get(ctx.pg, [])); add_flow(ctx, el); flow_up(ctx, n0); continue
         if ctx.flow and el["type"] not in ("spacer",) and "y" not in el:
             ny = flow_close(ctx, gap)
             if ny is not None: y = max(y, ny)

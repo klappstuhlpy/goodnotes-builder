@@ -122,10 +122,11 @@ def make_rtf(p, last):
     size = "\\fs68" if style == "h" else "\\fs36"
     bold_all = style in ("h", "s")
     body = ""
+    up = "\\up%d " % round(2 * float(p["up"])) if p.get("up") else ""  # baseline shift in half-points (2 per page unit)
     for r in runs:
         col = "\\cf%d " % cidx[r["color"].lower()] if r.get("color") else "\\cf2 "
-        if bold_all or r.get("b"): body += "\\f0\\b" + size + " " + col
-        else: body += "\\f1\\b0\\fs36 " + col
+        if bold_all or r.get("b"): body += "\\f0\\b" + size + " " + col + up
+        else: body += "\\f1\\b0\\fs36 " + col + up
         body += rtf_escape(r.get("t", ""))
     body += "\\f1\\b0\\fs36 \\cf2 \\up8 "
     end = "" if last else "\\\n"

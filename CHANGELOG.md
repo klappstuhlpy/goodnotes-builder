@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- `text_up` (root or per `pagebreak`): lifts typed page text by page units, to align the baseline with the paper ruling.
+
 ## [0.5.1] - 2026-12-12
 
 ### Fixed
