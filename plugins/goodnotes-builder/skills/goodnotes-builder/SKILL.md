@@ -3,6 +3,7 @@ name: goodnotes-builder
 description: Erzeugt .goodnotes-Dateien (GoodNotes-Notizbuch, 1..n Seiten A4) aus einer JSON-Spec - mit Papier (Karo/Linien/Punkte, Farbthemen), Titeln, Überschriften, Info-Boxen, verschiebbaren mehrfarbigen Textfeldern (fett/kursiv/unterstrichen/durchgestrichen), Tabellen, Bildern und mehreren Seiten. Nutzen bei "mach mir eine GoodNotes-Datei / Hefteintrag für GoodNotes".
 ---
 # goodnotes-builder (reverse-engineered, Format Version 24)
+Version: 0.5.0
 
 ## Schnellstart
 1. Spec schreiben (siehe `examples/minimal.json`, `examples/hefteintrag.json`).
@@ -59,3 +60,6 @@ Struktur-Tipp A4: Titel -> 2 Callouts nebeneinander -> Heading + Grafik -> Tabel
 - Im Format entschlüsselt (byte-genau gegen Referenzdateien): Textfeld-Runs (Farbe, Größe, fett, kursiv, unter-/durchgestrichen), Mehrseiten-Events.
 - NICHT in der App getestet: Seitentext-Fluss mit nachfolgender Tabelle (Position unter dem Text ist geschätzt), Mehrseiten-Import, Stiftstriche und Papier pro Seite (synthetisierte Ereignisse), Seitenreihenfolge-Fix, umbrechende Textfelder, die 8-Byte-Kennung im Textfeld (Zufallswert, Algorithmus unbekannt), Z-Reihenfolge bei `card`. Der Selbsttest prüft nur die Struktur. Nutzer testet in der App und meldet Fehler.
 Format: FORMAT.md.
+
+## Versionierung (für Claude: bei jeder Änderung am Repo)
+SemVer, Quelle `VERSION` im Repo-Wurzelverzeichnis. Jede Änderung: Eintrag unter `[Unreleased]` in `CHANGELOG.md` (Keep a Changelog: Added/Changed/Fixed/Removed), vor dem Push `python3 tools/bump_version.py patch|minor|major` (Fix / neue Funktion / Bruch), dann committen. `python3 scripts/gn_spec.py --version` zeigt die Version.

@@ -598,6 +598,8 @@ def verify(path):
 
 
 def main():
+    if "--version" in sys.argv:
+        vp = os.path.join(HERE, "..", "VERSION"); print(open(vp).read().strip() if os.path.exists(vp) else "unbekannt"); return
     ap = argparse.ArgumentParser(); ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--preview"); ap.add_argument("--mode", choices=["editable", "card", "baked"], help="editable (default): all text in movable boxes; card: tinted cards behind boxes; baked: text inside pictures")
     a = ap.parse_args(); spec = json.load(open(a.spec, encoding="utf-8")); spec["mode"] = a.mode or spec.get("mode", "editable"); ctx = Ctx(spec); ctx.base = os.path.dirname(os.path.abspath(a.spec))
     global PW, PH

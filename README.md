@@ -1,5 +1,7 @@
 # goodnotes-builder
 
+Version 0.5.0 · [Changelog](CHANGELOG.md) · Release: `python3 tools/bump_version.py patch|minor|major`
+
 Erzeugt **`.goodnotes`-Dateien** (GoodNotes-Notizbücher) aus einer kleinen JSON-Beschreibung – mit Papier (Karo, Linien, Punkte, Farbthemen), **editierbaren, verschiebbaren Textfeldern** in mehreren Farben (fett, kursiv, unterstrichen, durchgestrichen, Größen), Tabellen, Bildern und **mehreren Seiten**.
 
 Das Dateiformat ist nicht dokumentiert und wurde **per Reverse Engineering** aus Beispieldateien entschlüsselt. Inoffiziell, nicht mit Time Base Technology (GoodNotes) verbunden.

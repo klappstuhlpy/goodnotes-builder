@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as interpreted for a website.
+
+## [Unreleased]
+
+## [0.5.0] - 2026-12-12
+
+### Added
+- Typed page text is now the default for titles, headings, text and callouts (`text_layout: "flow"`); text boxes are only used for tables, images, rows and pinned elements (`mode: "box"` or `text_layout: "boxes"` restores the old behaviour).
+- Versioning: `VERSION`, this changelog, `scripts/bump_version.py` and `gn_spec.py --version`.
+
+## [0.4.0] - 2026-12-12
+
+### Added
+- The repository is a Claude marketplace (`.claude-plugin/marketplace.json`) with the plugin `goodnotes-builder`.
+
+### Changed
+- Skill files moved to `plugins/goodnotes-builder/skills/goodnotes-builder/`.
+
+## [0.3.0] - 2026-12-12
+
+### Added
+- Page sizes (A3, A4, A5, Letter, landscape) per paper.
+- Highlighter (`marker`) in three sizes.
+- Native shapes and arrows (opt-in via `native`).
+
+### Fixed
+- Shape geometry layout of lines (points must be inside one message).
+
+## [0.2.0] - 2026-12-12
+
+### Added
+- Handwriting from text (`hand`, Hershey stroke fonts, `smooth`, `wobble`) and the `handwritten` mode.
+- Pen-drawn table grids and decor (`decor`, `lines`).
+- Different paper per page, pen strokes (`line`, `pen`, `dot`, `rect`, `ellipse`, `arrow`, `underline`).
+
+### Fixed
+- Page order of multi-page files.
+- Straight lines are written as paths so GoodNotes draws them.
+
+## [0.1.0] - 2026-12-12
+
+### Added
+- Initial release: `.goodnotes` generator from a JSON spec (text boxes, tables, images, multiple pages, paper patterns) and format documentation.
+
+[Unreleased]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.5.0
+[0.4.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.4.0
+[0.3.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.3.0
+[0.2.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.2.0
+[0.1.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.1.0
