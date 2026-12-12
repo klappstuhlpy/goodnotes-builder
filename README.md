@@ -6,15 +6,15 @@ Das Dateiformat ist nicht dokumentiert und wurde **per Reverse Engineering** aus
 
 | Seite 1 | Seite 2 |
 |---|---|
-| ![Seite 1](docs/img/hefteintrag_seite1.png) | ![Seite 2](docs/img/hefteintrag_seite2.png) |
+| ![Seite 1](plugins/goodnotes-builder/skills/goodnotes-builder/docs/img/hefteintrag_seite1.png) | ![Seite 2](plugins/goodnotes-builder/skills/goodnotes-builder/docs/img/hefteintrag_seite2.png) |
 
-*(Näherungsvorschau des Generators; fertige Datei: [`examples/Hefteintrag.goodnotes`](examples/Hefteintrag.goodnotes). In GoodNotes getestet: Import, mehrere Seiten, Farben, Fett/Kursiv, verschiebbare Textfelder.)*
+*(Näherungsvorschau des Generators; fertige Datei: [`plugins/goodnotes-builder/skills/goodnotes-builder/examples/Hefteintrag.goodnotes`](plugins/goodnotes-builder/skills/goodnotes-builder/examples/Hefteintrag.goodnotes). In GoodNotes getestet: Import, mehrere Seiten, Farben, Fett/Kursiv, verschiebbare Textfelder.)*
 
 ## Schnellstart
 
 ```bash
 pip install -r requirements.txt     # Pillow, reportlab (zusätzlich: poppler / pdftoppm)
-python3 scripts/gn_spec.py examples/hefteintrag.json Hefteintrag.goodnotes --preview vorschau.png
+python3 plugins/goodnotes-builder/skills/goodnotes-builder/scripts/gn_spec.py plugins/goodnotes-builder/skills/goodnotes-builder/examples/hefteintrag.json Hefteintrag.goodnotes --preview vorschau.png
 ```
 
 Dann `Hefteintrag.goodnotes` in GoodNotes importieren (Datei öffnen / „In GoodNotes öffnen“).
@@ -33,7 +33,7 @@ Minimalbeispiel:
  ]}
 ```
 
-Die komplette Spec-Referenz steht in [`docs/SPEC.md`](docs/SPEC.md).
+Die komplette Spec-Referenz steht in [`plugins/goodnotes-builder/skills/goodnotes-builder/docs/SPEC.md`](plugins/goodnotes-builder/skills/goodnotes-builder/docs/SPEC.md).
 
 ## Funktionen und Status
 
@@ -72,19 +72,19 @@ SKILL.md                   Anleitung, damit Claude (Skills) das Tool direkt benu
 
 ## Als Claude-Skill
 
-Der Repo-Ordner ist zugleich ein Skill (`SKILL.md` im Wurzelverzeichnis). Ordner als Skill hinzufügen, dann z. B. „Mach mir einen Hefteintrag zu … als GoodNotes-Datei“.
+Das Repo ist zugleich ein Claude-Marketplace (`.claude-plugin/marketplace.json`) mit dem Plugin `goodnotes-builder` (Skill unter `plugins/goodnotes-builder/skills/goodnotes-builder/SKILL.md`). In Claude: Plugins → Marketplace hinzufügen → `klappstuhlpy/goodnotes-builder`, dann das Plugin installieren. Danach z. B. „Mach mir einen Hefteintrag zu … als GoodNotes-Datei“.
 
 ## Tests
 
 ```bash
-python3 tests/smoke.py
+python3 plugins/goodnotes-builder/skills/goodnotes-builder/tests/smoke.py
 ```
 
 Der Test prüft nur die **Dateistruktur**, nicht den Import in GoodNotes – den muss man in der App prüfen.
 
 ## Mitmachen
 
-Besonders hilfreich wären Beispieldateien (leer vs. ein Element) für Handschrift, native Papiere und Formen. Vorgehen siehe [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md).
+Besonders hilfreich wären Beispieldateien (leer vs. ein Element) für Handschrift, native Papiere und Formen. Vorgehen siehe [`plugins/goodnotes-builder/skills/goodnotes-builder/docs/REVERSE_ENGINEERING.md`](plugins/goodnotes-builder/skills/goodnotes-builder/docs/REVERSE_ENGINEERING.md).
 
 ## Lizenz und Quellen
 

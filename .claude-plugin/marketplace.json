@@ -1,0 +1,12 @@
+{
+  "name": "klappstuhlpy-tools",
+  "description": "Skills von klappstuhlpy",
+  "owner": { "name": "klappstuhlpy" },
+  "plugins": [
+    {
+      "name": "goodnotes-builder",
+      "source": "./plugins/goodnotes-builder",
+      "description": "Erzeugt editierbare .goodnotes-Dateien (Text, Tabellen, Stift, Handschrift, Formen, Papier) aus einer JSON-Spec"
+    }
+  ]
+}

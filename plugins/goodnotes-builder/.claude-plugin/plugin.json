@@ -1,0 +1,7 @@
+{
+  "name": "goodnotes-builder",
+  "description": "Erzeugt editierbare .goodnotes-Dateien aus einer JSON-Spec",
+  "version": "0.1.0",
+  "author": { "name": "klappstuhlpy" },
+  "license": "MIT"
+}
