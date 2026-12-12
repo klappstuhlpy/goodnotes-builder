@@ -37,7 +37,15 @@ Pro Element überschreibbar: `heading` (`text|pill`), `callout` (`bar|card|baked
 | `image` | `path` (relativ zur Spec), `w?` |
 | `row` | `items[]` (Elemente mit `span`), `gap=30` |
 | `spacer` | `h` |
-| `pagebreak` | neue Seite |
+| `pagebreak` | neue Seite; optional `paper` (`{pattern, theme, spacing?, first?}`) für anderes Papier ab dieser Seite |
+| `line` | Stiftstrich: `x1,y1,x2,y2` absolut, sonst waagerechte Linie im Fluss; `color`, `width`, `wobble?` |
+| `underline` | handgezeichnet wirkende Unterstreichung (`x1,x2,y1` oder Fluss) |
+| `pen` | freie Linie: `points[[x,y],..]`, `closed?`, `wobble?` |
+| `dot` | Punkt: `x`, `y` |
+| `rect` / `ellipse` | Umriss (`w?`, `h`), im Fluss oder mit `x,y`-Platz |
+| `arrow` | `x1,y1,x2,y2`, `head=28` |
+
+Stiftelemente sind echte GoodNotes-Handschriftobjekte (radierbar, auswählbar). `width`: `thin` (2.0787), `medium` (5.2), `thick` (10.394) oder Zahl. `color`: Palettenname oder `#rrggbb`. Absolute Elemente (`x1`, `x`, `points`) verbrauchen keinen Platz im Fluss. Papiergeometrie: Karo 16 pt, Linien 17,5 pt (wie die nativen GoodNotes-Papiere).
 
 ## Mini-Markup in allen Texten
 

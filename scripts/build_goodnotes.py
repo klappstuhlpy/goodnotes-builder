@@ -395,6 +395,109 @@ def page_event_block(note_uuid, order_key, doc_uuid, paper_uuid):
     return out, page_uuid
 
 
+# ---------- handwriting strokes (decoded from samples: dots and lines in black/blue, small/large) ----------
+# Stroke blob = Apple bv41 container around a typed binary "tpl" block:
+#   "tpl\0" u32 total_len, schema "vuA(v)A(S(uu))A(S(uuuu))vA(f)\0", then (little endian)
+#   v=u16 (2) | u=f32 pen width | A(v)=u32 n + n*u16 commands (0=move, 1=quad) | A(S(uu))=u32 n + n*(f32 x,y) move points
+#   | A(S(uuuu))=u32 n + n*(f32 cx,cy,x,y) quad segments | v=u16 (1) | A(f)=u32 n + n*f32 (unused, 0)
+# Straight lines are stored as a "shape" (field 9: two end points) with an empty path, freehand strokes as the path.
+TPL_SCHEMA = b"vuA(v)A(S(uu))A(S(uuuu))vA(f)\x00"
+
+
+def hexcolor(c):
+    c = c.lstrip("#"); return tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def stroke_typed(path, width):
+    """path = None (shape stroke, empty path) or list of (x, y) points (>=1) -> typed block bytes"""
+    cmds, moves, quads = [], [], []
+    if path:
+        pts = list(path)
+        if len(pts) == 1: pts = [pts[0], (pts[0][0] + 0.3, pts[0][1] + 0.1)]
+        cmds = [0] + [1] * (len(pts) - 1); moves = [pts[0]]
+        for i in range(1, len(pts)):
+            p, q = pts[i - 1], pts[i]
+            quads.append((p[0] + (q[0] - p[0]) * 0.5, p[1] + (q[1] - p[1]) * 0.5, q[0], q[1]))
+    body = struct.pack("<H", 2) + struct.pack("<f", width) + struct.pack("<I", len(cmds)) + b"".join(struct.pack("<H", c) for c in cmds)
+    body += struct.pack("<I", len(moves)) + b"".join(f32(*m) for m in moves)
+    body += struct.pack("<I", len(quads)) + b"".join(f32(*q) for q in quads)
+    body += struct.pack("<H", 1) + struct.pack("<I", 0)
+    raw = b"tpl\x00" + struct.pack("<I", 8 + len(TPL_SCHEMA) + len(body)) + TPL_SCHEMA + body
+    return raw
+
+
+def stroke_records(st, counter, order):
+    """notes records (header + stroke) for one pen stroke.
+    st: {"points": [[x,y],..] , "color": "#rrggbb", "width": 2.0787, "line": true (2 points -> straight-line shape)}"""
+    u = uid(); ident = enc([[1, 0, 2], [2, 0, r32()]]); pts = [tuple(map(float, p)) for p in st["points"]]
+    width = float(st.get("width", 2.0787)); col = hexcolor(st.get("color", "#1e1b1b"))
+    hdr = enc([[1, 2, u.encode()], [2, 2, ident], [8, 0, AUTHOR], [9, 0, counter], [14, 0, 5381], [16, 0, 24]])
+    line = st.get("line", False) and len(pts) == 2
+    typed = stroke_typed(None if line else pts, width)
+    pt = lambda p: enc([[1, 5, f32(p[0])], [2, 5, f32(p[1])]])
+    shape = enc([[1, 2, pt(pts[0])], [1, 2, pt(pts[1])], [5, 2, enc([[2, 0, 1]])], [15, 5, f32(width)]]) if line else b""
+    id7 = enc([[1, 2, enc(([[1, 0, order]] if order else []) + [[2, 0, r32()]])]])
+    inner = [[1, 2, u.encode()], [2, 2, lz4_literal(typed)], [4, 2, enc([[1, 5, f32(col[0])], [2, 5, f32(col[1])], [3, 5, f32(col[2])], [4, 5, f32(1.0)]])],
+             [6, 2, b""], [7, 2, id7], [9, 2, shape], [15, 2, ident], [20, 2, b""], [21, 0, 24]]
+    return hdr, enc([[7, 2, enc(inner)]])
+
+
+def parse_stroke_typed(raw):
+    """inverse of stroke_typed (used by tests / analysis): -> (width, cmds, moves, quads)"""
+    i = 8 + raw[8:].index(b"\x00") + 1
+    (ver,) = struct.unpack_from("<H", raw, i); i += 2
+    (w,) = struct.unpack_from("<f", raw, i); i += 4
+    (n,) = struct.unpack_from("<I", raw, i); i += 4; cmds = list(struct.unpack_from("<%dH" % n, raw, i)); i += 2 * n
+    (n,) = struct.unpack_from("<I", raw, i); i += 4; moves = [struct.unpack_from("<ff", raw, i + 8 * k) for k in range(n)]; i += 8 * n
+    (n,) = struct.unpack_from("<I", raw, i); i += 4; quads = [struct.unpack_from("<ffff", raw, i + 16 * k) for k in range(n)]; i += 16 * n
+    return w, cmds, moves, quads
+
+
+
+SCALE = 1091.3 / 595.28  # page units per PDF point
+
+
+def paper_geometry(rec, spacing, first, pattern):
+    """patch ruling metadata of a paper object (event 2): f64 7 and 12.1 = spacing in page units,
+    18.2 = spacing - 0.5pt, 18.1.1.y = start of the writing area (lined paper: first line - 1 spacing)."""
+    if not spacing: return rec
+    u = spacing * SCALE; r = parse(rec); p = parse(get(r, 2)[2])
+    for x in p:
+        if x[0] == 7: x[2] = struct.pack("<d", u)
+        elif x[0] == 12:
+            sub = parse(x[2]); sub[0][2] = struct.pack("<d", u); x[2] = enc(sub)
+        elif x[0] == 18:
+            sub = parse(x[2])
+            for y in sub:
+                if y[0] == 2: y[2] = f32(u - 0.5 * SCALE)
+                if y[0] == 1 and pattern == "lines":
+                    rr = parse(y[2]); p1 = parse(rr[0][2]); p1[1][2] = f32((first + 0.5) * SCALE - u); rr[0][2] = enc(p1)
+                    p2 = parse(rr[1][2]); p2[1][2] = f32(1422.5); rr[1][2] = enc(p2); y[2] = enc(rr)
+            x[2] = enc(sub)
+    get(r, 2)[2] = enc(p); return enc(r)
+
+
+def extra_paper_events(att, paper, name_uuid, size, spacing, first, pattern):
+    """events that register an additional paper (attachment + paper object), cloned from a sample"""
+    recs = stream_read(open(os.path.join(TPL, "paper_events.pb"), "rb").read()); out = []
+    for r in recs:
+        r = (r.replace(b"6D97E1D4-64AF-49BC-B6CD-4849DE372740", att.encode())
+              .replace(b"7A7CDF23-0561-41AC-90E6-CFA4B597721F", paper.encode())
+              .replace(b"9FE8F365-4BEE-5057-8573-1A56C77CAC19", name_uuid.encode())
+              .replace(b"25080CCB-D638-4EA9-8F37-6F3E5E7A7B6E", DOC.encode()))
+        rr = parse(r)
+        for fld in rr:
+            if fld[1] == 2 and fld[0] in (2, 6):
+                sub = parse(fld[2])
+                for x in sub:
+                    if x[0] == 11 and x[1] == 2: x[2] = uid().encode()
+                    if fld[0] == 6 and x[0] == 5: x[2] = size
+                fld[2] = enc(sub)
+        out.append(paper_geometry(enc(rr), spacing, first, pattern) if rr[1][0] == 2 else enc(rr))
+    return out
+
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out"); ap.add_argument("--title", default="Notizen")
@@ -405,13 +508,15 @@ def main():
     a = ap.parse_args()
     work = tempfile.mkdtemp(); root = os.path.join(work, "d")
     shutil.copytree(os.path.join(TPL, "blank"), root)
-    pdf = a.pdf or os.path.join(root, "attachments", ATT)
-    if a.pdf: shutil.copy(a.pdf, os.path.join(root, "attachments", ATT))
     if a.pages: pages = json.load(open(a.pages, encoding="utf-8"))
     else:
         pages = [dict(text=json.load(open(a.text, encoding="utf-8")) if a.text else [],
                       boxes=json.load(open(a.boxes, encoding="utf-8")) if a.boxes else [],
                       images=json.load(open(a.images, encoding="utf-8")) if a.images else [])]
+    p0 = (pages[0].get("paper") or {})
+    if p0.get("pdf"): a.pdf = p0["pdf"]
+    pdf = a.pdf or os.path.join(root, "attachments", ATT)
+    if a.pdf: shutil.copy(a.pdf, os.path.join(root, "attachments", ATT))
     from PIL import Image
     def _nid():
         while True:
@@ -419,6 +524,7 @@ def main():
             if u[-1] in "BCDEF23456789": return u
     note_ids = [PAGE] + [_nid() for _ in pages[1:]]
     evs_content, att_index, notes_out = [], [], []
+    extra_att = []
     page_blocks = []
     for pi, pg in enumerate(pages):
         npg = note_ids[pi]; paras = pg.get("text", []); boxes = pg.get("boxes", [])
@@ -433,6 +539,9 @@ def main():
             runs = bx.get("runs") or [{"t": bx["text"]}]
             hd, el = textbox_records(runs, float(bx["x"]), float(bx["y"]), float(bx.get("w", 400)), float(bx.get("size", 21)), bx.get("color"), base + 500 + n, bx.get("h"))
             recs += [hd, el]; evs += textbox_events(npg)
+        for n, st in enumerate(pg.get("strokes", [])):
+            hd, el = stroke_records(st, base + 700 + n, n)
+            recs += [hd, el]; evs += textbox_events(npg)
         if paras and pi: evs += textbox_events(npg)
         notes = (stream_write(recs) if recs else b"") + (build_notes(paras, base + 800) if paras else b"")
         notes_out.append((npg, notes)); evs_content.append(evs)
@@ -443,14 +552,30 @@ def main():
     paper_uuid = [x[2] for x in parse(er[2]) if x[0] == 1][0].decode()
     if has: er = er[:-1] + evs_content[0] + er[-1:]
     if len(pages) > 1: er = [r.replace(b"O3oBn", b"4N5R-") for r in er]  # first page must sort before later pages
+    er[2] = paper_geometry(er[2], p0.get("spacing"), p0.get("first"), p0.get("pattern"))
+    import hashlib
     keys = ["AM~SA"] + ["%sM~SA" % chr(ord("B") + i) for i in range(len(pages))]
+    known = {os.path.abspath(a.pdf) if a.pdf else None: paper_uuid}; extra_att = []
     for pi in range(1, len(pages)):
-        blk, _ = page_event_block(note_ids[pi], keys[pi - 1] if pi == 1 else keys[pi - 1], DOC, paper_uuid)
+        pp = pages[pi].get("paper") or {}; src = pp.get("pdf")
+        key = os.path.abspath(src) if src else (os.path.abspath(a.pdf) if a.pdf else None)
+        if key not in known:  # a different paper than any seen so far: register it
+            att = uid(); dst = os.path.join(root, "attachments", att); shutil.copy(src, dst)
+            digest = hashlib.sha256(open(dst, "rb").read()).hexdigest()
+            pap = str(uuid.uuid5(uuid.NAMESPACE_URL, "paper2" + digest)).upper(); nm = str(uuid.uuid5(uuid.NAMESPACE_URL, digest)).upper()
+            shutil.copy(os.path.join(root, "search", ATT), os.path.join(root, "search", att))
+            er += extra_paper_events(att, pap, nm, os.path.getsize(dst), pp.get("spacing"), pp.get("first"), pp.get("pattern"))
+            known[key] = pap; att_index.append(att); extra_att.append(att)
+        blk, _ = page_event_block(note_ids[pi], keys[pi - 1] if pi == 1 else keys[pi - 1], DOC, known[key])
         er += blk + evs_content[pi]
     ev = stream_write(er)
     open(os.path.join(root, "index.events.pb"), "wb").write(ev)
     for npg, notes in notes_out: open(os.path.join(root, "notes", npg), "wb").write(notes)
     open(os.path.join(root, "index.notes.pb"), "wb").write(stream_write([enc([[1, 2, n.encode()], [2, 2, ("notes/" + n).encode()]]) for n in note_ids]))
+    if extra_att:
+        isr = os.path.join(root, "index.search.pb"); cur = open(isr, "rb").read()
+        for att in extra_att: cur += stream_write([enc([[1, 2, att.encode()], [2, 2, ("search/" + att).encode()], [3, 0, 1]])])
+        open(isr, "wb").write(cur)
     if att_index:
         ia = os.path.join(root, "index.attachments.pb"); cur = open(ia, "rb").read()
         for att in att_index:
@@ -468,7 +593,7 @@ def main():
         open(fp, "wb").write(bb)
     os.rename(os.path.join(root, "attachments", ATT), os.path.join(root, "attachments", new_att))
     os.rename(os.path.join(root, "search", ATT), os.path.join(root, "search", new_att))
-    order = ["document.info.pb", "index.search.pb", "index.notes.pb", "search/" + new_att] + ["notes/" + n for n in note_ids] + \
+    order = ["document.info.pb", "index.search.pb", "index.notes.pb", "search/" + new_att] + ["notes/" + n for n in note_ids] + ["search/" + x for x in extra_att] + \
             ["index.events.pb", "thumbnail.jpg", "index.attachments.pb", "attachments/" + new_att] + ["attachments/" + x for x in att_index] + ["schema.pb"]
     with zipfile.ZipFile(a.out, "w", zipfile.ZIP_DEFLATED) as z:
         for n in order: z.write(os.path.join(root, n), n)

@@ -45,9 +45,10 @@ Die komplette Spec-Referenz steht in [`docs/SPEC.md`](docs/SPEC.md).
 | Bilder / Grafiken (PNG, JPG) | funktioniert |
 | Tabellen | als Textfeld je Zelle + Linien (GoodNotes hat keine echten Tabellen) |
 | Getippter Seitentext (RTF-Absätze) | funktioniert (Low-Level-CLI) |
-| Handschrift-Striche erzeugen | **nicht umgesetzt** (Format teilweise verstanden) |
-| Natives GoodNotes-Papier (statt PDF) | **nicht umgesetzt**, Ereignisse bekannt |
-| Verschiedene Papiere pro Seite | **nicht umgesetzt** (ein Papier pro Dokument) |
+| Handschrift-Striche (Linie, Freihand, Punkt, Rahmen, Ellipse, Pfeil) | Format entschlüsselt, Blob byte-genau; **in der App noch ungetestet** |
+| Handschrift aus Text (Strichschrift) | nicht umgesetzt |
+| Papier mit Geometrie der nativen GoodNotes-Papiere (Karo 16 pt, Linien 17,5 pt) | funktioniert (PDF-Hintergrund, pixelgenau verglichen) |
+| Verschiedene Papiere pro Seite (`pagebreak.paper`) | Ereignisse entschlüsselt und erzeugt; **in der App noch ungetestet** |
 | 8-Byte-Prüfwert im Textfeld | Algorithmus unbekannt, Zufallswert wird akzeptiert |
 
 ## Projektstruktur
