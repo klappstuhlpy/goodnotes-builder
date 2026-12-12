@@ -242,7 +242,7 @@ def hand_polylines(text, size, font="futural"):
 
 
 def render_hand(ctx, el, x, y, w):
-    size = el.get("size", 40); font = el.get("font", "futural"); smooth = el.get("smooth", 1); color = el.get("color", "text"); width = el.get("width", "thin")
+    size = el.get("size", 40); font = el.get("font", "rowmans"); smooth = el.get("smooth", 1); color = el.get("color", "text"); width = el.get("width", "medium")
     lines, tw, th = hand_polylines(el["text"], size, font)
     x0 = el.get("x", x); y0 = el.get("y", y)
     for n, l in enumerate(lines):
@@ -259,7 +259,7 @@ def pen_bar(ctx, x1, y1, x2, y2, color, width="thick"):
     add_stroke(ctx, wobble([(x1, y1), (x2, y2)], 0.8, len(ctx.strokes) + 3), color, width)
 
 
-def hand_wrapped(ctx, text, x, y, w, size, color, font="futural", width="thin", wobble_amp=0.5, bullet_indent=0):
+def hand_wrapped(ctx, text, x, y, w, size, color, font="rowmans", width="thin", wobble_amp=0.4, bullet_indent=0):
     """Text als Handschrift mit Zeilenumbruch; Rückgabe: Höhe"""
     plain = strip_markup(text).replace("→", "->").replace("–", "-").replace("•", "-"); yy = y
     longest = max([hand_polylines(wd, size, font)[1] for wd in plain.split() if wd] or [0])
@@ -373,7 +373,7 @@ def render_table_boxes(ctx, el, x, y, w):
                 for i in range(ncol):
                     for rr in rows:
                         for wd in strip_markup(str(rr[i])).split():
-                            lw = hand_polylines(wd, size * 1.3, "futural")[1]
+                            lw = hand_polylines(wd, size * 1.3, "rowmans")[1]
                             if lw > cw[i] - 22: fit = min(fit, (cw[i] - 22) / lw)
                 fit = max(fit, 0.55)
             hs = []; xx = x
