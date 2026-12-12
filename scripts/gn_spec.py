@@ -143,6 +143,9 @@ WIDTHS = {"thin": 2.0787, "medium": 5.2, "thick": 10.394}  # thin/thick = the tw
 
 
 def add_stroke(ctx, pts, color, width, line=False):
+    # Gerade "Form"-Striche (leerer Pfad + Feld 9) werden von GoodNotes nicht gezeichnet -> immer als Pfad ausgeben
+    if len(pts) >= 2: pts = densify(pts, 14.0)
+    line = False
     ctx.strokes.append(dict(points=[[round(float(px), 2), round(float(py), 2)] for px, py in pts], color=ctx.col(color, "text"),
                             width=WIDTHS.get(width, width) if isinstance(width, str) else float(width), line=line, page=ctx.pg))
 
