@@ -1,0 +1,6 @@
+{"title":"Mini","palette":"forest","paper":{"pattern":"dots","theme":"yellow"},
+ "elements":[{"type":"title","text":"Titel","sub":"Untertitel"},
+  {"type":"heading","text":"Abschnitt","color":"orange"},
+  {"type":"text","items":["Punkt eins","Punkt zwei"],"size":24},
+  {"type":"table","rows":[["A","B"],["1","2"],["3","4"]],"color":"teal"},
+  {"type":"callout","title":"Merke","text":"Wichtiges in einer Box.","color":"purple"}]}

@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Spec -> .goodnotes.  python3 gn_spec.py spec.json OUT.goodnotes [--preview preview.png]
+
+Spec (JSON):
+{ "title": "...", "palette": "ocean", "paper": {"pattern":"squares","theme":"white"} | {"pdf":"x.pdf"} | null,
+  "margin": 60, "gap": 24,
+  "elements": [ {"type": "...", ...}, ... ] }
+Element types: title, heading, text, callout, table, image, spacer, row   (see SKILL.md)
+Elements flow top->bottom (cursor); give x/y/w to pin one. Page = 1091.3 x 1543.5 units.
+"""
+import argparse, json, os, re, subprocess, sys, tempfile, zipfile
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PW, PH = 1091.3, 1543.5
+S = 2.5  # raster pixels per page unit for generated images
+
+PALETTES = {
+    "ocean":    dict(primary="#1f4e8c", green="#2e7d32", red="#b71c1c", orange="#e65100", purple="#6a1b9a", teal="#00796b", text="#263238", muted="#607d8b"),
+    "forest":   dict(primary="#2e6b3a", green="#558b2f", red="#a33a2a", orange="#c77700", purple="#6d4c7d", teal="#00695c", text="#25302a", muted="#6b7d70"),
+    "sunset":   dict(primary="#b23a48", green="#3f7d58", red="#8e2430", orange="#e07a1f", purple="#6a4c93", teal="#2a7f8f", text="#2d2230", muted="#7d6b78"),
+    "graphite": dict(primary="#37474f", green="#2e7d32", red="#c62828", orange="#ef6c00", purple="#5e35b1", teal="#00838f", text="#212121", muted="#757575"),
+}
+FONT_DIRS = ["/usr/share/fonts/opentype/inter", "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/truetype/liberation", "/usr/share/fonts/truetype/noto", "/Library/Fonts", "C:/Windows/Fonts"]
+FONT_FILES = {False: ["Inter-Regular.otf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf", "NotoSans-Regular.ttf", "Arial.ttf", "arial.ttf"],
+              True: ["Inter-Bold.otf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf", "NotoSans-Bold.ttf", "Arial Bold.ttf", "arialbd.ttf"]}
+_fc = {}
+
+
+def font(px, bold=False):
+    k = (round(px), bold)
+    if k not in _fc:
+        f = None
+        for d in FONT_DIRS:
+            for n in FONT_FILES[bold]:
+                p = os.path.join(d, n)
+                if os.path.exists(p): f = ImageFont.truetype(p, k[0]); break
+            if f: break
+        _fc[k] = f or ImageFont.load_default()
+    return _fc[k]
+
+
+def tint(hexc, a=0.88):
+    h = hexc.lstrip("#"); r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return "#%02x%02x%02x" % tuple(int(c + (255 - c) * a) for c in (r, g, b))
+
+
+class Ctx:
+    def __init__(self, spec):
+        self.pal = PALETTES.get(spec.get("palette", "ocean"), PALETTES["ocean"])
+        self.tmp = tempfile.mkdtemp(); self.n = 0
+        self.images, self.boxes, self.rects = [], [], []
+        self.pg = 0
+        self.base = ""
+        self.mode = spec.get("mode", "card" if spec.get("editable") else "editable")  # editable | card | baked
+
+    def col(self, c, default="text"):
+        c = c or default
+        return self.pal.get(c, c)
+
+    def asset(self, im):
+        self.n += 1; p = os.path.join(self.tmp, "a%02d.png" % self.n); im.save(p); return p
+
+
+def wrap(text, f, maxw):
+    out = []
+    for para in text.split("\n"):
+        words = para.split(" "); line = ""
+        if not para: out.append(""); continue
+        for w in words:
+            t = (line + " " + w).strip()
+            if f.getlength(t) <= maxw or not line: line = t
+            else: out.append(line); line = w
+        out.append(line)
+    return out
+
+
+def markup(text, color=None, bold=False, pal=None):
+    """mini markup -> runs. **bold**  *italic*  __underline__  ~~strike~~  {red|coloured text}  (colour = palette name or #rrggbb; \\ escapes)"""
+    pal = pal or {}
+    runs = []; st = dict(bold=bold, italic=False, underline=False, strike=False); cols = [color]; buf = ""; i = 0
+
+    def flush():
+        nonlocal buf
+        if buf:
+            r = dict(t=buf)
+            if cols[-1]: r["color"] = cols[-1]
+            for k, v in st.items():
+                if v: r[k] = True
+            runs.append(r); buf = ""
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and i + 1 < len(text): buf += text[i + 1]; i += 2; continue
+        if text.startswith("**", i): flush(); st["bold"] = not st["bold"] if not bold else st["bold"]; i += 2; continue
+        if text.startswith("__", i): flush(); st["underline"] = not st["underline"]; i += 2; continue
+        if text.startswith("~~", i): flush(); st["strike"] = not st["strike"]; i += 2; continue
+        if c == "*": flush(); st["italic"] = not st["italic"]; i += 1; continue
+        m = re.match(r"\{([#\w]+)\|", text[i:])
+        if m: flush(); cols.append(pal.get(m.group(1), m.group(1))); i += m.end(); continue
+        if c == "}" and len(cols) > 1: flush(); cols.pop(); i += 1; continue
+        buf += c; i += 1
+    flush()
+    return runs or [dict(t="")]
+
+
+def strip_markup(text): return "".join(r["t"] for r in markup(text))
+
+
+def box_height(text, size, w, bold=False):
+    n = len(wrap(strip_markup(text), font(size, bold), (w - 20) * 0.86))
+    return n * size * 1.22 + 12
+
+
+def rrect_img(w, h, fill, radius=14, accent=None, accent_w=10):
+    im = Image.new("RGBA", (int(w * S), int(h * S)), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, im.width - 1, im.height - 1], radius=int(radius * S), fill=fill)
+    if accent: d.rounded_rectangle([0, 0, int(accent_w * S), im.height - 1], radius=int(radius * S / 2), fill=accent)
+    return im
+
+
+def flat(im, bg="#ffffff"):  # builder stores JPEG -> flatten transparency on white
+    b = Image.new("RGB", im.size, bg); b.paste(im, mask=im.split()[3] if im.mode == "RGBA" else None); return b
+
+
+# ---------- element renderers: return height; append primitives to ctx ----------
+def place_image(ctx, path, x, y, w, kind="image"):
+    im = Image.open(path); h = w * im.height / im.width
+    ctx.images.append(dict(path=path, x=x, y=y, w=w, h=h, page=ctx.pg)); ctx.rects.append((x, y, w, h, kind, ctx.pg)); return h
+
+
+def place_box(ctx, text, x, y, w, size, color, h=None, kind="text", bold=False):
+    h = h or box_height(text, size, w, bold)
+    runs = markup(text, color, bold, ctx.pal)
+    for r in runs: r["color"] = ctx.col(r.get("color"), "text")
+    ctx.boxes.append(dict(runs=runs, text="".join(r["t"] for r in runs), x=x, y=y, w=w, h=h, size=size, color=color, page=ctx.pg))
+    ctx.rects.append((x, y, w, h, kind, ctx.pg)); return h
+
+
+def render(ctx, el, x, y, w):
+    t = el["type"]; x = el.get("x", x); y = el.get("y", y); w = el.get("w", w)
+    if t == "spacer": return el.get("h", 30)
+    if t == "title":
+        c = ctx.col(el.get("color"), "primary"); size = el.get("size", 48)
+        h = place_box(ctx, el["text"], x, y, w, size, c, bold=True)
+        bar = flat(rrect_img(el.get("bar", 260), 10, c, 5)); h += 4
+        place_image(ctx, ctx.asset(bar), x + 10, y + h, el.get("bar", 260), "bar"); h += 14
+        if el.get("sub"): h += place_box(ctx, el["sub"], x, y + h, w, el.get("sub_size", 22), ctx.col("muted")) + 2
+        return h
+    if t == "heading":
+        c = ctx.col(el.get("color"), "primary"); size = el.get("size", 30); mode = el.get("mode", "pill" if ctx.mode == "baked" else "text")
+        if mode == "pill":  # picture pill, not editable
+            f = font(size * S * 0.87, True); tw = f.getlength(el["text"]) / S; pw = min(w, el.get("w", tw + size * 1.4)); ph = size * 1.6
+            im = rrect_img(pw, ph, c, ph / 2); d = ImageDraw.Draw(im)
+            d.text((size * 0.7 * S, im.height / 2), el["text"], font=f, fill="#ffffff", anchor="lm")
+            place_image(ctx, ctx.asset(flat(im)), x, y, pw, "heading"); return ph
+        h = place_box(ctx, el["text"], x, y, w, size, c, bold=True)
+        tw = min(w, font(size, True).getlength(strip_markup(el["text"])) + 30)
+        place_image(ctx, ctx.asset(flat(rrect_img(tw, 6, c, 3))), x + 10, y + h, tw, "bar"); return h + 10
+    if t == "text":
+        size = el.get("size", 22); txt = el["text"] if "text" in el else ""
+        if "items" in el: txt = "\n".join("• " + i for i in el["items"])
+        return place_box(ctx, txt, x, y, w, size, ctx.col(el.get("color")), el.get("h"))
+    if t == "callout":
+        c = ctx.col(el.get("color"), "primary"); size = el.get("size", 21)
+        title = strip_markup(el["title"]) if el.get("title") else None; body_m = el["text"]; body = strip_markup(body_m); pad = 22
+        fb = font(size * S * 1.05, True); fr = font(size * S); lines = wrap(body, fr, (w - 2 * pad - 14) * S)
+        th = (size * 1.4 + 10 if title else 0); h = pad * 2 + th + len(lines) * size * 1.3
+        im = rrect_img(w, h, tint(c, 0.9), 14, c, 10); d = ImageDraw.Draw(im); ty = pad * S
+        mode = el.get("mode", "bar" if ctx.mode == "editable" else ("card" if ctx.mode == "card" else "baked"))
+        if mode == "bar":  # accent bar beside two movable text boxes: nothing overlaps
+            bw = w - 30; hb = box_height(body, size, bw); ht = (size * 1.4 + 12) if title else 0
+            place_image(ctx, ctx.asset(flat(rrect_img(8, ht + hb, c, 4))), x, y, 8, "bar")
+            by = y
+            if title: place_box(ctx, title, x + 22, by, bw, size + 3, c, ht, bold=True); by += ht
+            place_box(ctx, body_m, x + 22, by, bw, size, ctx.col("text"), hb); return ht + hb
+        if mode == "card":  # card only; text goes into movable boxes laid on top (written after the images)
+            place_image(ctx, ctx.asset(flat(im)), x, y, w, "card")
+            bx, bw, by = x + 22, w - 30, y + pad - 8
+            if title: place_box(ctx, title, bx, by, bw, size + 2, c, th, "card-text", bold=True); by += th
+            place_box(ctx, body_m, bx, by, bw, size, ctx.col("text"), len(lines) * size * 1.25 + 14, "card-text")
+            return h
+        if title: d.text(((pad + 14) * S, ty), title, font=fb, fill=c); ty += th * S
+        for ln in lines: d.text(((pad + 14) * S, ty), ln, font=fr, fill=ctx.col("text")); ty += size * 1.3 * S
+        place_image(ctx, ctx.asset(flat(im)), x, y, w, "callout"); return h
+    if t == "table":
+        return render_table(ctx, el, x, y, w) if el.get("mode", "boxes" if ctx.mode != "baked" else "image") == "image" else render_table_boxes(ctx, el, x, y, w)
+    if t == "image":
+        return place_image(ctx, os.path.join(ctx.base, el["path"]), x, y, w)
+    if t == "row":
+        items = el["items"]; gap = el.get("gap", 30); spans = [i.get("span", 1) for i in items]
+        unit = (w - gap * (len(items) - 1)) / sum(spans); cx = x; hs = []
+        for it, sp in zip(items, spans):
+            iw = unit * sp; hs.append(render(ctx, it, cx, y, iw)); cx += iw + gap
+        return max(hs)
+    raise ValueError("unknown element type " + t)
+
+
+def render_table_boxes(ctx, el, x, y, w):
+    """editable table: every cell a movable text box; header/row lines are thin picture bars between rows."""
+    rows = el["rows"]; c = ctx.col(el.get("color"), "primary"); size = el.get("size", 21); ncol = len(rows[0])
+    f = font(size); head = el.get("header", True)
+    weights = el.get("col_widths") or [max(max((f.getlength(l) for l in r[i].split("\n")), default=1) for r in rows) + 24 for i in range(ncol)]
+    tot = sum(weights); cw = [w * v / tot for v in weights]; yy = y
+    for ri, r in enumerate(rows):
+        hs = [box_height(str(r[i]), size, cw[i], (ri == 0 and head) or i == 0) for i in range(ncol)]; rh = max(hs); xx = x
+        for i in range(ncol):
+            col = c if (ri == 0 and head) or i == 0 else ctx.col(el.get("cell_colors", {}).get(str(i), "text"))
+            place_box(ctx, str(r[i]), xx, yy, cw[i], size + (2 if ri == 0 and head else 0), col, rh, bold=(ri == 0 and head) or i == 0); xx += cw[i]
+        yy += rh
+        place_image(ctx, ctx.asset(flat(rrect_img(w, 4 if ri == 0 and head else 2, c if ri == 0 and head else tint(c, 0.6), 1))), x, yy + 1, w, "line"); yy += 6
+    return yy - y
+
+
+def render_table(ctx, el, x, y, w):
+    rows = el["rows"]; c = ctx.col(el.get("color"), "primary"); size = el.get("size", 21)
+    f, fb = font(size * S), font(size * S, True); ncol = len(rows[0]); pad = 14 * S
+    first_bold = el.get("first_col_bold", True); head = el.get("header", True)
+    weights = el.get("col_widths") or [max(max((f.getlength(l) for l in r[i].split("\n")), default=1) for r in rows) + 2 * pad for i in range(ncol)]
+    tot = sum(weights); pxw = w * S; cw = [pxw * v / tot for v in weights]
+    cells = [[wrap(strip_markup(str(r[i])), fb if (head and ri == 0) or (first_bold and i == 0) else f, cw[i] - 2 * pad) for i in range(ncol)] for ri, r in enumerate(rows)]
+    lh = size * 1.3 * S; rh = [max(len(cl) for cl in r) * lh + 2 * pad * 0.75 for r in cells]
+    H = int(sum(rh)); im = Image.new("RGB", (int(pxw), H), "#ffffff"); d = ImageDraw.Draw(im); yy = 0
+    for ri, r in enumerate(cells):
+        hd = head and ri == 0
+        d.rectangle([0, yy, pxw, yy + rh[ri]], fill=c if hd else (tint(c, 0.93) if ri % 2 == 0 else "#ffffff")); xx = 0
+        for ci, cl in enumerate(r):
+            ty = yy + pad * 0.75
+            for ln in cl:
+                d.text((xx + pad, ty), ln, font=fb if (hd or (first_bold and ci == 0)) else f, fill="#ffffff" if hd else (c if ci == 0 and first_bold else ctx.col("text"))); ty += lh
+            xx += cw[ci]
+        yy += rh[ri]
+    d.rectangle([0, 0, pxw - 1, H - 1], outline=tint(c, 0.55), width=3)
+    place_image(ctx, ctx.asset(im), x, y, w, "table"); return H / S
+
+
+# ---------- preview + checks ----------
+def draw_runs(d, k, b, ctx):
+    """approximate rendering of a text box with its styled runs"""
+    chars = []
+    for r in b["runs"]: chars += [r] * len(r["t"])
+    plain = "".join(r["t"] for r in b["runs"]); fnt = lambda r: font(b["size"] * k, bool(r.get("bold")))
+    y = b["y"] * k + 6 * k; pos = 0
+    for ln in wrap(plain, font(b["size"]), (b["w"] - 20) * 0.86):
+        while pos < len(plain) and plain[pos] == "\n": pos += 1
+        x = (b["x"] + 10) * k; i = 0
+        while i < len(ln):
+            r = chars[pos + i] if pos + i < len(chars) else b["runs"][-1]; j = i
+            while j < len(ln) and (chars[pos + j] if pos + j < len(chars) else r) is r: j += 1
+            seg = ln[i:j]; f = fnt(r); col = ctx.col(r.get("color"), "text")
+            d.text((x, y), seg, font=f, fill=col); w = f.getlength(seg)
+            if r.get("underline"): d.line([x, y + b["size"] * k * 1.05, x + w, y + b["size"] * k * 1.05], fill=col, width=1)
+            if r.get("strike"): d.line([x, y + b["size"] * k * 0.55, x + w, y + b["size"] * k * 0.55], fill=col, width=1)
+            x += w; i = j
+        pos += len(ln) + (1 if pos + len(ln) < len(plain) and plain[pos + len(ln)] in " \n" else 0); y += b["size"] * 1.22 * k
+
+
+def preview(ctx, pdf, out):
+    k = 0.7; npg = ctx.pg + 1; outs = []
+    for pg in range(npg):
+        canvas = Image.new("RGB", (int(PW * k), int(PH * k)), "#ffffff")
+        if pdf and os.path.exists(pdf):
+            tmp = os.path.join(ctx.tmp, "bg"); subprocess.run(["pdftoppm", "-r", "60", "-png", "-singlefile", pdf, tmp], check=False)
+            if os.path.exists(tmp + ".png"): canvas = Image.open(tmp + ".png").convert("RGB").resize(canvas.size)
+        for im in [i for i in ctx.images if i["page"] == pg]:
+            pic = Image.open(im["path"]).convert("RGB"); w = im["w"] * k; pic = pic.resize((int(w), int(w * pic.height / pic.width)))
+            canvas.paste(pic, (int(im["x"] * k), int(im["y"] * k)))
+        d = ImageDraw.Draw(canvas)
+        for b in [i for i in ctx.boxes if i["page"] == pg]: draw_runs(d, k, b, ctx)
+        o = out if npg == 1 else out.replace(".png", "_%d.png" % (pg + 1)); canvas.save(o); outs.append(o)
+    return outs
+
+
+def check(ctx):
+    warn = []
+    for i, (x, y, w, h, kind, pg) in enumerate(ctx.rects):
+        if x < 0 or y < 0 or x + w > PW + 0.5 or y + h > PH + 0.5: warn.append("Seite %d: außerhalb der Seite: %s bei (%.0f,%.0f) %.0fx%.0f" % (pg + 1, kind, x, y, w, h))
+        for (x2, y2, w2, h2, k2, pg2) in ctx.rects[i + 1:]:
+            if pg2 != pg: continue
+            if "card" in (kind, k2) and (kind == "card-text" or k2 == "card-text"): continue
+            if min(x + w, x2 + w2) - max(x, x2) > 2 and min(y + h, y2 + h2) - max(y, y2) > 2:
+                warn.append("Seite %d: Überlappung: %s (%.0f,%.0f) mit %s (%.0f,%.0f)" % (pg + 1, kind, x, y, k2, x2, y2))
+    return warn
+
+
+def verify(path):
+    """structural self-test of a produced .goodnotes"""
+    sys.path.insert(0, HERE); import build_goodnotes as b
+    z = zipfile.ZipFile(path); names = set(z.namelist()); errs = []
+    for need in ["schema.pb", "document.info.pb", "index.notes.pb", "index.attachments.pb", "index.search.pb", "index.events.pb", "thumbnail.jpg"]:
+        if need not in names: errs.append("fehlt: " + need)
+    for idx in ["index.notes.pb", "index.attachments.pb", "index.search.pb"]:
+        for r in b.stream_read(z.read(idx)):
+            f = {x[0]: x[2] for x in b.parse(r)}
+            if f[2].decode() not in names: errs.append("%s verweist auf fehlende Datei %s" % (idx, f[2].decode()))
+    for n in names:
+        if n.startswith("notes/") and z.read(n):
+            for r in b.stream_read(z.read(n)): b.parse(r)
+    b.stream_read(z.read("index.events.pb"))
+    return errs
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--preview"); ap.add_argument("--mode", choices=["editable", "card", "baked"], help="editable (default): all text in movable boxes; card: tinted cards behind boxes; baked: text inside pictures")
+    a = ap.parse_args(); spec = json.load(open(a.spec, encoding="utf-8")); spec["mode"] = a.mode or spec.get("mode", "editable"); ctx = Ctx(spec); ctx.base = os.path.dirname(os.path.abspath(a.spec))
+    m = spec.get("margin", 60); gap = spec.get("gap", 24); top = spec.get("top", m); y = top; ends = []
+    for el in spec["elements"]:
+        if el["type"] == "pagebreak":
+            ends.append(y); ctx.pg += 1; y = top; continue
+        h = render(ctx, el, m, y, PW - 2 * m)
+        if "y" not in el: y += h + el.get("gap", gap)
+    ends.append(y)
+    pdf = None; paper = spec.get("paper")
+    if paper:
+        if "pdf" in paper: pdf = os.path.join(ctx.base, paper["pdf"])
+        else:
+            sys.path.insert(0, HERE); from paper import make_paper
+            pdf = make_paper(os.path.join(ctx.tmp, "paper.pdf"), paper.get("pattern", "squares"), paper.get("theme", "white"), paper.get("spacing", 14.17))
+    pages = [dict(boxes=[{k: v for k, v in b.items() if k != "page"} for b in ctx.boxes if b["page"] == i],
+                  images=[{k: v for k, v in im.items() if k != "page"} for im in ctx.images if im["page"] == i]) for i in range(ctx.pg + 1)]
+    jp = os.path.join(ctx.tmp, "pages.json"); json.dump(pages, open(jp, "w"), ensure_ascii=False)
+    cmd = [sys.executable, os.path.join(HERE, "build_goodnotes.py"), a.out, "--title", spec.get("title", "Notizen"), "--pages", jp]
+    if pdf: cmd += ["--pdf", pdf]
+    subprocess.run(cmd, check=True)
+    for w in check(ctx): print("WARNUNG:", w)
+    for i, e in enumerate(ends):
+        if e > PH: print("WARNUNG: Seite %d: Inhalt (%.0f) länger als die Seite (%.0f) - 'pagebreak' einfügen" % (i + 1, e, PH))
+    errs = verify(a.out); print("Selbsttest:", "OK" if not errs else errs)
+    if a.preview: print("Vorschau:", ", ".join(preview(ctx, pdf, a.preview)))
+
+
+if __name__ == "__main__":
+    main()

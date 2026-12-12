@@ -1,0 +1,50 @@
+---
+name: goodnotes-builder
+description: Erzeugt .goodnotes-Dateien (GoodNotes-Notizbuch, 1..n Seiten A4) aus einer JSON-Spec - mit Papier (Karo/Linien/Punkte, Farbthemen), Titeln, Überschriften, Info-Boxen, verschiebbaren mehrfarbigen Textfeldern (fett/kursiv/unterstrichen/durchgestrichen), Tabellen, Bildern und mehreren Seiten. Nutzen bei "mach mir eine GoodNotes-Datei / Hefteintrag für GoodNotes".
+---
+# goodnotes-builder (reverse-engineered, Format Version 24)
+
+## Schnellstart
+1. Spec schreiben (siehe `examples/minimal.json`, `examples/hefteintrag.json`).
+2. `python3 scripts/gn_spec.py spec.json OUT.goodnotes --preview vorschau.png [--mode editable|card|baked]`
+3. Vorschau ansehen (PNG, näherungsweise Layout), Warnungen (Überlappung / außerhalb der Seite / zu lang) beheben, dann `OUT.goodnotes` ausliefern.
+Der Selbsttest ("Selbsttest: OK") prüft nur die Dateistruktur, NICHT den GoodNotes-Import. Dem Nutzer immer sagen: Import ist in der App zu testen.
+
+## Modi (global `"mode"` oder `--mode`)
+- `editable` (Standard, bevorzugen!): ALLER Text in verschiebbaren Textfeldern; Bilder nur für Grafiken und dünne Zierlinien/Akzentstreifen (überlappen nie mit Text). Überschrift = Textfeld + Unterstreichung, Callout = Streifen + Titel-/Textfeld, Tabelle = ein Textfeld je Zelle + Linien.
+- `card`: wie editable, aber getönte Karten-Bilder liegen hinter den Textfeldern (Z-Reihenfolge ungetestet).
+- `baked`: Text in Bilder gebacken (Pillen, Karten, Tabellenbild) - nur als Fallback.
+Einzelne Elemente: `"mode"` am Element (heading: pill|text; callout: bar|card|baked; table: boxes|image).
+
+## Spec
+```
+{"title":"..","palette":"ocean|forest|sunset|graphite","margin":60,"gap":18,
+ "paper":{"pattern":"squares|lines|dots|blank","theme":"white|yellow|dark|midnight|onenote|notability|mint|paper","spacing":14.17} | {"pdf":"eigenes.pdf"},
+ "editable":false, "elements":[...]}
+```
+Elemente fließen von oben nach unten (Cursor). Optional je Element `x`,`y`,`w` (Seiteneinheiten, Seite = 1091.3 x 1543.5; mit `y` wird fest platziert), `gap` danach.
+Farben: Namen der Palette (primary, green, red, orange, purple, teal, text, muted) oder `#rrggbb`.
+- `title`: {text, sub?, color?, size=48, bar=260} - Titel als Textfeld + Akzentbalken.
+- `heading`: {text, color?, size=26, mode?} - Standard: fettes Textfeld + Unterstreichung; `mode:"pill"` = Bild.
+- `text`: {text | items[], size=22, color?, h?} - verschiebbares Textfeld (Bullets "• ").
+- `callout`: {title?, text, color?, size=21, mode?} - Standard `bar`: Akzentstreifen (Bild) + Titel-/Textfeld (editierbar, ohne Überlappung); `card` = getönte Karte dahinter; `baked` = Bild.
+- `table`: {rows[[..]], header=true, color?, size=21, col_widths?[], first_col_bold=true, mode?} - Standard `boxes`: ein Textfeld je Zelle + Linien; `mode:"image"` = PNG.
+- `image`: {path (relativ zur Spec), w?} - eigene Bilder/Diagramme (PNG/JPG).
+- `row`: {items:[Elemente mit `span`], gap=30} - nebeneinander.
+- `spacer`: {h}.
+- `pagebreak`: neue Seite (Cursor zurück nach oben). Papier gilt für das ganze Dokument.
+
+## Mini-Markup in allen Texten
+`**fett**`, `*kursiv*`, `__unterstrichen__`, `~~durchgestrichen~~`, `{red|farbiger Text}` (Palettenname oder `#hex`, kombinierbar: `{red|**fett rot**}`), `\` maskiert. Zeilenumbruch = echtes `\n` im JSON-String (NICHT `\\n`).
+Struktur-Tipp A4: Titel -> 2 Callouts nebeneinander -> Heading + Grafik -> Tabelle -> Kritik-Callout; Text kurz halten (Schrift 21-24).
+
+## Weitere Werkzeuge
+- `scripts/paper.py OUT.pdf --pattern squares --theme yellow --spacing 14.17`: nur Papier (A4-PDF).
+- `scripts/build_goodnotes.py`: Low-Level-CLI: `OUT --title T [--pdf p.pdf] [--text paragraphs.json] [--boxes boxes.json] [--images images.json]`. `--text` = getippte, editierbare RTF-Absätze mit Farbe/Fett: `{"runs":[{"t":"..","color":"#b71c1c","b":true}],"style":"h|s|p|b"}` (h=34pt fett, s=Zwischenüberschrift, p=normal, b=Bullet, "" = Leerzeile). Nur dort geht Fett/gemischte Farbe im selben Absatz; Textfelder haben genau einen Stil.
+- Papier ist ein PDF-Hintergrund (nicht editierbar, wird in GoodNotes als Papier behandelt).
+
+## Grenzen (ehrlich kommunizieren)
+- Nicht möglich/noch offen: Handschrift-Striche erzeugen (Blob 'tpl' nur teilweise verstanden), native GoodNotes-Papiere (nur eigenes Papier-PDF; ein Papier pro Dokument), echte Tabellen (Ersatz: Zellfelder).
+- Im Format entschlüsselt (byte-genau gegen Referenzdateien): Textfeld-Runs (Farbe, Größe, fett, kursiv, unter-/durchgestrichen), Mehrseiten-Events.
+- NICHT in der App getestet: Mehrseiten-Import, umbrechende Textfelder, die 8-Byte-Kennung im Textfeld (Zufallswert, Algorithmus unbekannt), Z-Reihenfolge bei `card`. Der Selbsttest prüft nur die Struktur. Nutzer testet in der App und meldet Fehler.
+Format: FORMAT.md.

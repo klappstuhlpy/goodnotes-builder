@@ -1,0 +1,86 @@
+# goodnotes-builder
+
+Erzeugt **`.goodnotes`-Dateien** (GoodNotes-Notizbücher) aus einer kleinen JSON-Beschreibung – mit Papier (Karo, Linien, Punkte, Farbthemen), **editierbaren, verschiebbaren Textfeldern** in mehreren Farben (fett, kursiv, unterstrichen, durchgestrichen, Größen), Tabellen, Bildern und **mehreren Seiten**.
+
+Das Dateiformat ist nicht dokumentiert und wurde **per Reverse Engineering** aus Beispieldateien entschlüsselt. Inoffiziell, nicht mit Time Base Technology (GoodNotes) verbunden.
+
+| Seite 1 | Seite 2 |
+|---|---|
+| ![Seite 1](docs/img/hefteintrag_seite1.png) | ![Seite 2](docs/img/hefteintrag_seite2.png) |
+
+*(Näherungsvorschau des Generators; fertige Datei: [`examples/Hefteintrag.goodnotes`](examples/Hefteintrag.goodnotes). In GoodNotes getestet: Import, mehrere Seiten, Farben, Fett/Kursiv, verschiebbare Textfelder.)*
+
+## Schnellstart
+
+```bash
+pip install -r requirements.txt     # Pillow, reportlab (zusätzlich: poppler / pdftoppm)
+python3 scripts/gn_spec.py examples/hefteintrag.json Hefteintrag.goodnotes --preview vorschau.png
+```
+
+Dann `Hefteintrag.goodnotes` in GoodNotes importieren (Datei öffnen / „In GoodNotes öffnen“).
+`vorschau_1.png`, `vorschau_2.png` zeigen das Layout vorab; Warnungen (Überlappung, außerhalb der Seite) werden im Terminal ausgegeben.
+
+Minimalbeispiel:
+
+```json
+{"title": "Mini", "palette": "forest",
+ "paper": {"pattern": "dots", "theme": "yellow"},
+ "elements": [
+   {"type": "title", "text": "Titel", "sub": "Untertitel"},
+   {"type": "text", "text": "Normal, **fett**, *kursiv*, {red|rot} und {#1565c0|**blau fett**}"},
+   {"type": "pagebreak"},
+   {"type": "table", "rows": [["A", "B"], ["1", "2"]]}
+ ]}
+```
+
+Die komplette Spec-Referenz steht in [`docs/SPEC.md`](docs/SPEC.md).
+
+## Funktionen und Status
+
+| Funktion | Status |
+|---|---|
+| Papier: Karo / Linien / Punkte / leer, 8 Farbthemen, eigenes PDF | funktioniert (als PDF-Hintergrund) |
+| Verschiebbare Textfelder mit Mehrfarbigkeit, fett, kursiv, unter-/durchgestrichen, Größen | funktioniert, in GoodNotes bestätigt |
+| Mehrere Seiten | funktioniert, in GoodNotes bestätigt |
+| Bilder / Grafiken (PNG, JPG) | funktioniert |
+| Tabellen | als Textfeld je Zelle + Linien (GoodNotes hat keine echten Tabellen) |
+| Getippter Seitentext (RTF-Absätze) | funktioniert (Low-Level-CLI) |
+| Handschrift-Striche erzeugen | **nicht umgesetzt** (Format teilweise verstanden) |
+| Natives GoodNotes-Papier (statt PDF) | **nicht umgesetzt**, Ereignisse bekannt |
+| Verschiedene Papiere pro Seite | **nicht umgesetzt** (ein Papier pro Dokument) |
+| 8-Byte-Prüfwert im Textfeld | Algorithmus unbekannt, Zufallswert wird akzeptiert |
+
+## Projektstruktur
+
+```
+scripts/gn_spec.py         JSON-Spec -> .goodnotes (Layout, Markup, Vorschau, Selbsttest)
+scripts/build_goodnotes.py Low-Level-Builder (Protobuf-Records, LZ4-Blobs, Events, Seiten)
+scripts/paper.py           Papier-Generator (A4-PDF)
+template/                  Referenzdaten aus einer leeren GoodNotes-Datei + Ereignisbausteine
+examples/                  Beispiel-Specs und fertige Beispieldatei
+docs/SPEC.md               Spec-Referenz
+docs/FORMAT.md             Dateiformat (Protobuf-Struktur)
+docs/REVERSE_ENGINEERING.md Methodik, Funde, offene Fragen
+tests/smoke.py             baut alle Beispiele und prüft die Struktur
+SKILL.md                   Anleitung, damit Claude (Skills) das Tool direkt benutzen kann
+```
+
+## Als Claude-Skill
+
+Der Repo-Ordner ist zugleich ein Skill (`SKILL.md` im Wurzelverzeichnis). Ordner als Skill hinzufügen, dann z. B. „Mach mir einen Hefteintrag zu … als GoodNotes-Datei“.
+
+## Tests
+
+```bash
+python3 tests/smoke.py
+```
+
+Der Test prüft nur die **Dateistruktur**, nicht den Import in GoodNotes – den muss man in der App prüfen.
+
+## Mitmachen
+
+Besonders hilfreich wären Beispieldateien (leer vs. ein Element) für Handschrift, native Papiere und Formen. Vorgehen siehe [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md).
+
+## Lizenz und Quellen
+
+MIT, siehe [LICENSE](LICENSE). Papierfarben und Größen sind angelehnt an [rekkep/goodnotes_template_generator](https://github.com/rekkep/goodnotes_template_generator) (MIT). Methodik inspiriert von [jvns.ca: Reverse engineering the Notability file format](https://jvns.ca/blog/2018/03/31/reverse-engineering-notability-format/).

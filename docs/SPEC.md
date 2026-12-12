@@ -1,0 +1,59 @@
+# Spec-Referenz (`gn_spec.py`)
+
+```
+python3 scripts/gn_spec.py spec.json OUT.goodnotes [--preview vorschau.png] [--mode editable|card|baked]
+```
+
+## Wurzel
+
+```json
+{"title": "..", "palette": "ocean|forest|sunset|graphite", "margin": 60, "gap": 18,
+ "mode": "editable",
+ "paper": {"pattern": "squares|lines|dots|blank", "theme": "white|yellow|dark|midnight|onenote|notability|mint|paper", "spacing": 14.17}
+        | {"pdf": "eigenes.pdf"},
+ "elements": [ ... ]}
+```
+
+Elemente fließen von oben nach unten. Jedes Element akzeptiert optional `x`, `y`, `w` (Seiteneinheiten, Seite = 1091.3 × 1543.5; mit `y` wird fest platziert) und `gap` danach.
+Farben: Palettennamen (`primary, green, red, orange, purple, teal, text, muted`) oder `#rrggbb`.
+
+## Modi
+
+- `editable` (Standard): Aller Text in verschiebbaren Textfeldern; Bilder nur für Grafiken und dünne Zierlinien.
+- `card`: wie `editable`, aber getönte Karten-Bilder hinter den Textfeldern (Z-Reihenfolge ungetestet).
+- `baked`: Text in Bilder gebacken (Fallback).
+
+Pro Element überschreibbar: `heading` (`text|pill`), `callout` (`bar|card|baked`), `table` (`boxes|image`).
+
+## Elemente
+
+| Typ | Felder |
+|---|---|
+| `title` | `text`, `sub?`, `color?`, `size=48`, `bar=260` |
+| `heading` | `text`, `color?`, `size=26`, `mode?` |
+| `text` | `text` oder `items[]`, `size=22`, `color?`, `h?` |
+| `callout` | `title?`, `text`, `color?`, `size=21`, `mode?` |
+| `table` | `rows[[..]]`, `header=true`, `color?`, `size=21`, `col_widths?[]`, `first_col_bold=true`, `cell_colors?`, `mode?` |
+| `image` | `path` (relativ zur Spec), `w?` |
+| `row` | `items[]` (Elemente mit `span`), `gap=30` |
+| `spacer` | `h` |
+| `pagebreak` | neue Seite |
+
+## Mini-Markup in allen Texten
+
+`**fett**`, `*kursiv*`, `__unterstrichen__`, `~~durchgestrichen~~`, `{red|farbiger Text}` (Palettenname oder `#hex`, kombinierbar: `{red|**fett rot**}`), `\` maskiert Zeichen.
+Zeilenumbruch = `\n` im JSON-String.
+
+## Layout-Hinweise
+
+- GoodNotes setzt die Schrift etwas breiter als die Vorschau; der Generator plant mit Reserve. Spalten in Tabellen eher großzügig wählen (`col_widths`).
+- Textgröße 21–24 ist für A4 gut lesbar.
+- Das Papier gilt für das ganze Dokument.
+
+## Low-Level-CLI
+
+```
+python3 scripts/build_goodnotes.py OUT --title T [--pdf papier.pdf] [--text absaetze.json] [--boxes boxes.json] [--images images.json] [--pages pages.json]
+```
+
+`--pages`: `[{"boxes": [..], "images": [..], "text": [..]}, ...]`. Box-JSON: `"runs"` (`t`, `color`, `bold`, `italic`, `underline`, `strike`, `size`) oder `"text"`.
