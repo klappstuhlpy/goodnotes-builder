@@ -204,6 +204,17 @@ def render_pen(ctx, el, x, y, w):
 UML = {"ä": "a", "ö": "o", "ü": "u", "Ä": "A", "Ö": "O", "Ü": "U"}
 
 
+def chaikin(pts, n=2):
+    """Ecken abrunden (Chaikin); Anfangs- und Endpunkt bleiben stehen"""
+    for _ in range(n):
+        if len(pts) < 3: return pts
+        out = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            out += [(a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25), (a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75)]
+        out.append(pts[-1]); pts = out
+    return pts
+
+
 def hand_polylines(text, size, font="futural"):
     """-> (polylines in px relative to the top-left, width, height); umlauts = base letter + two dots; ß -> ss"""
     from HersheyFonts import HersheyFonts
@@ -231,11 +242,11 @@ def hand_polylines(text, size, font="futural"):
 
 
 def render_hand(ctx, el, x, y, w):
-    size = el.get("size", 40); font = el.get("font", "futural"); color = el.get("color", "text"); width = el.get("width", "thin")
+    size = el.get("size", 40); font = el.get("font", "futural"); smooth = el.get("smooth", 1); color = el.get("color", "text"); width = el.get("width", "thin")
     lines, tw, th = hand_polylines(el["text"], size, font)
     x0 = el.get("x", x); y0 = el.get("y", y)
     for n, l in enumerate(lines):
-        pts = [(x0 + px, y0 + size - py) for px, py in l]
+        pts = [(x0 + px, y0 + size - py) for px, py in (chaikin(l, smooth) if smooth else l)]
         if len(pts) == 2 and abs(pts[0][0] - pts[1][0]) < 1 and abs(pts[0][1] - pts[1][1]) < 1: pts = pts[:1]
         if el.get("wobble") and len(pts) > 1: pts = wobble(pts, el["wobble"], n + 11)
         add_stroke(ctx, pts, color, width, line=False)
