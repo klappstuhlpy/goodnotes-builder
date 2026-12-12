@@ -43,6 +43,7 @@ Pro Element überschreibbar: `heading` (`text|pill`), `callout` (`bar|card|baked
 | `pen` | freie Linie: `points[[x,y],..]`, `closed?`, `wobble?` |
 | `dot` | Punkt: `x`, `y` |
 | `rect` / `ellipse` | Umriss (`w?`, `h`), im Fluss oder mit `x,y`-Platz |
+| `hand` | Handschrift aus Text als echte Striche: `text`, `size=40`, `font=cursive` (auch `scripts`, `futural`, `timesr` …), `color`, `width`, optional `x,y`. Braucht `pip install Hershey-Fonts`. Ä/Ö/Ü = Grundbuchstabe + 2 Punkte, ß = ss |
 | `arrow` | `x1,y1,x2,y2`, `head=28` |
 
 Stiftelemente sind echte GoodNotes-Handschriftobjekte (radierbar, auswählbar). `width`: `thin` (2.0787), `medium` (5.2), `thick` (10.394) oder Zahl. `color`: Palettenname oder `#rrggbb`. Absolute Elemente (`x1`, `x`, `points`) verbrauchen keinen Platz im Fluss. Papiergeometrie: Karo 16 pt, Linien 17,5 pt (wie die nativen GoodNotes-Papiere).

@@ -1,0 +1,5 @@
+{"title":"Handschrift","palette":"ocean","paper":{"pattern":"lines","theme":"white"},
+ "elements":[{"type":"title","text":"Handschrift aus Text"},
+  {"type":"hand","text":"Demographischer Wandel","size":56,"color":"#305bb0","width":"medium"},
+  {"type":"hand","text":"Geburtenrate sinkt, Äpfel über Öl: Größe 2026!","size":30,"color":"#1e1b1b","width":"thin"},
+  {"type":"hand","text":"Merke: Bevölkerung altert","size":44,"font":"scripts","color":"#c0392b","width":"thin","wobble":0}]}

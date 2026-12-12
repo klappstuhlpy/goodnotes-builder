@@ -1,2 +1,3 @@
 Pillow>=10
 reportlab>=4
+Hershey-Fonts>=2.1  # optional, nur für das Element "hand"

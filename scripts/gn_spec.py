@@ -197,9 +197,52 @@ def render_pen(ctx, el, x, y, w):
     raise ValueError(t)
 
 
+
+# ---------- Handschrift aus Text (Hershey-Strichschrift, pip install Hershey-Fonts) ----------
+UML = {"ä": "a", "ö": "o", "ü": "u", "Ä": "A", "Ö": "O", "Ü": "U"}
+
+
+def hand_polylines(text, size, font="cursive"):
+    """-> (polylines in px relative to the top-left, width, height); umlauts = base letter + two dots; ß -> ss"""
+    from HersheyFonts import HersheyFonts
+    f = HersheyFonts(); f.load_default_font(font); f.normalize_rendering(size)
+    text = text.replace("ß", "ss"); segs = []; cx = 0.0
+    adv = {}
+    for ch in text:
+        base = UML.get(ch, ch)
+        if base not in adv:
+            ls = list(f.lines_for_text(base)); adv[base] = (ls, max([max(a[0], b[0]) for a, b in ls], default=size * 0.35) + size * 0.08)
+        ls, w = adv[base]
+        for (x1, y1), (x2, y2) in ls: segs.append(((cx + x1, y1), (cx + x2, y2)))
+        if ch in UML:
+            for dx in (0.28, 0.58): segs.append(((cx + w * dx, size * 1.0 - size * 0.06), (cx + w * dx + 0.4, size * 1.0 - size * 0.06 + 0.4)))
+        cx += w
+    # connect consecutive segments into polylines
+    lines, cur = [], []
+    for a, b in segs:
+        if cur and abs(cur[-1][0] - a[0]) < 1e-6 and abs(cur[-1][1] - a[1]) < 1e-6: cur.append(b)
+        else:
+            if cur: lines.append(cur)
+            cur = [a, b]
+    if cur: lines.append(cur)
+    return lines, cx, size
+
+
+def render_hand(ctx, el, x, y, w):
+    size = el.get("size", 40); font = el.get("font", "cursive"); color = el.get("color", "text"); width = el.get("width", "thin")
+    lines, tw, th = hand_polylines(el["text"], size, font)
+    x0 = el.get("x", x); y0 = el.get("y", y)
+    for n, l in enumerate(lines):
+        pts = [(x0 + px, y0 + size - py) for px, py in l]
+        if len(pts) == 2 and abs(pts[0][0] - pts[1][0]) < 1 and abs(pts[0][1] - pts[1][1]) < 1: pts = pts[:1]
+        add_stroke(ctx, pts if len(pts) > 1 else pts, color, width, line=False)
+    return th * 1.5 if "y" not in el else 0
+
+
 def render(ctx, el, x, y, w):
     t = el["type"]; x = el.get("x", x); y = el.get("y", y); w = el.get("w", w)
     if t == "spacer": return el.get("h", 30)
+    if t == "hand": return render_hand(ctx, el, x, y, w)
     if t in ("line", "underline", "pen", "dot", "rect", "ellipse", "arrow"): return render_pen(ctx, el, x, y, w)
     if t == "title":
         c = ctx.col(el.get("color"), "primary"); size = el.get("size", 48)

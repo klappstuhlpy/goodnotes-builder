@@ -44,7 +44,8 @@ Struktur-Tipp A4: Titel -> 2 Callouts nebeneinander -> Heading + Grafik -> Tabel
 - Papier ist ein PDF-Hintergrund (nicht editierbar, wird in GoodNotes als Papier behandelt).
 
 ## Grenzen (ehrlich kommunizieren)
-- Nicht möglich/noch offen: Handschrift aus Text (Schriftart → Striche; nötig wäre eine Strichschrift wie Hershey), echte Tabellen (Ersatz: Zellfelder). Papier: eigene PDFs mit der Geometrie der nativen GoodNotes-Papiere (Karo 16 pt, Linien 17,5 pt, pixelgenau verglichen), pro Seite wählbar über `pagebreak.paper`.
+- Nicht möglich/noch offen: echte Tabellen (Ersatz: Zellfelder). Papier: eigene PDFs mit der Geometrie der nativen GoodNotes-Papiere (Karo 16 pt, Linien 17,5 pt, pixelgenau verglichen), pro Seite wählbar über `pagebreak.paper`.
+- Element `hand`: Text → Strichschrift (Hershey, `pip install Hershey-Fonts`), in der App noch ungetestet.
 - Stiftstriche (`line`, `pen`, `dot`, `rect`, `ellipse`, `arrow`, `underline`) sind Handschriftobjekte; ihr Blob ('tpl') ist byte-genau gegen 9 Referenzstriche reproduziert.
 - Im Format entschlüsselt (byte-genau gegen Referenzdateien): Textfeld-Runs (Farbe, Größe, fett, kursiv, unter-/durchgestrichen), Mehrseiten-Events.
 - NICHT in der App getestet: Mehrseiten-Import, Stiftstriche und Papier pro Seite (synthetisierte Ereignisse), Seitenreihenfolge-Fix, umbrechende Textfelder, die 8-Byte-Kennung im Textfeld (Zufallswert, Algorithmus unbekannt), Z-Reihenfolge bei `card`. Der Selbsttest prüft nur die Struktur. Nutzer testet in der App und meldet Fehler.
