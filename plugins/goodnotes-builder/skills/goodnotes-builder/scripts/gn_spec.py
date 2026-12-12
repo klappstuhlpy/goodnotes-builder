@@ -69,6 +69,8 @@ class Ctx:
         self.pg = 0
         self.sizes = []
         self.handwritten = bool(spec.get("handwritten"))
+        self.flow = spec.get("text_layout", "flow") == "flow" and not self.handwritten  # flow = body text as typed page text (default); boxes = one movable text box per element
+        self.paras = {}; self.flow_closed = set()
         self.pen_decor = spec.get("decor", "pen") == "pen"
         self.base = ""
         self.mode = spec.get("mode", "card" if spec.get("editable") else "editable")  # editable | card | baked
@@ -305,6 +307,62 @@ def hand_wrapped(ctx, text, x, y, w, size, color, font="rowmans", width="thin", 
     return yy - y
 
 
+FLOW_TYPES = ("title", "heading", "text", "callout")
+
+
+def flow_ok(ctx, el):
+    """typed page text is used for plain text elements that are not pinned (x/y/w), not in a row, and only until the first non-text element of the page"""
+    return (ctx.flow and el["type"] in FLOW_TYPES and ctx.pg not in ctx.flow_closed and el.get("mode") != "box"
+            and not ({"x", "y", "w"} & set(el)))
+
+
+def flow_runs(ctx, text, color=None, bold=False):
+    """mini markup -> runs of the typed text layer (bold + colour only; italic/underline/strike are not supported there)"""
+    out = []
+    for r in markup(text, None, bold, ctx.pal):
+        d = dict(t=r["t"])
+        if r.get("bold"): d["b"] = True
+        c = r.get("color") or color
+        if c: d["color"] = ctx.col(c)
+        out.append(d)
+    return out
+
+
+def add_flow(ctx, el):
+    """append the element as paragraphs (style h/s/p/b) of the page's typed text layer"""
+    ps = ctx.paras.setdefault(ctx.pg, []); t = el["type"]; col = el.get("color")
+    blank = lambda: ps.append(dict(runs=[dict(t="")], style="p"))
+    if t == "title":
+        ps.append(dict(runs=flow_runs(ctx, el["text"], col), style="h"))
+        if el.get("sub"): ps.append(dict(runs=flow_runs(ctx, el["sub"]), style="p"))
+        blank()
+    elif t == "heading":
+        if ps and "".join(r["t"] for r in ps[-1]["runs"]): blank()
+        ps.append(dict(runs=flow_runs(ctx, el["text"], col), style="s"))
+    elif t == "callout":
+        if ps and "".join(r["t"] for r in ps[-1]["runs"]): blank()
+        if el.get("title"): ps.append(dict(runs=flow_runs(ctx, el["title"], col, True), style="s"))
+        for ln in el["text"].split("\n"): ps.append(dict(runs=flow_runs(ctx, ln), style="p"))
+        blank()
+    else:
+        if "items" in el:
+            for it in el["items"]: ps.append(dict(runs=flow_runs(ctx, it, col), style="b"))
+        else:
+            for ln in el.get("text", "").split("\n"): ps.append(dict(runs=flow_runs(ctx, ln, col), style="p")) if ln else blank()
+        blank()
+
+
+def flow_close(ctx, top_gap):
+    """first non-text element on a page: continue below the typed text (estimated height) and keep later text elements as boxes"""
+    ps = ctx.paras.get(ctx.pg)
+    if ps and ctx.pg not in ctx.flow_closed:
+        sys.path.insert(0, HERE); from build_goodnotes import text_height
+        ctx.flow_closed.add(ctx.pg)
+        flat_ps = [dict(t="".join(r["t"] for r in p["runs"]), style=p["style"]) for p in ps]
+        return text_height(flat_ps) + top_gap
+    return None
+
+
 def render(ctx, el, x, y, w):
     t = el["type"]; x = el.get("x", x); y = el.get("y", y); w = el.get("w", w)
     if t == "spacer": return el.get("h", 30)
@@ -483,6 +541,11 @@ def preview(ctx, pdf, out):
             pic = Image.open(im["path"]).convert("RGB"); w = im["w"] * k; pic = pic.resize((int(w), int(w * pic.height / pic.width)))
             canvas.paste(pic, (int(im["x"] * k), int(im["y"] * k)))
         d = ImageDraw.Draw(canvas)
+        ty = 100.0; kk = 1091.3 / 595.28  # typed page text (approximation of the app layout)
+        for p_ in ctx.paras.get(pg, []):
+            pt = 34 if p_["style"] == "h" else 18; f = font(pt * kk * k, p_["style"] in ("h", "s")); txt = ("• " if p_["style"] == "b" else "") + "".join(r["t"] for r in p_["runs"])
+            lines = wrap(txt, f, (ctx.sizes[pg]["uw"] - 140) * k) if txt else [""]
+            for ln in lines: d.text((70 * k, ty * k), ln, font=f, fill=(p_["runs"][0].get("color") or "#000000") if p_["runs"] else "#000000"); ty += pt * kk * 1.2
         for b in [i for i in ctx.boxes if i["page"] == pg]: draw_runs(d, k, b, ctx)
         for st in [i for i in ctx.strokes if i["page"] == pg]:
             pts = [(px * k, py * k) for px, py in st["points"]]; wd = max(1, int(st["width"] * k))
@@ -546,6 +609,11 @@ def main():
             if el.get("paper"): page_paper_spec[ctx.pg] = el["paper"]; cur_dims = page_dims(el["paper"], cur_dims)
             ctx.sizes.append(cur_dims); PW, PH = cur_dims["uw"], cur_dims["uh"]
             continue
+        if flow_ok(ctx, el): add_flow(ctx, el); continue
+        if ctx.flow and el["type"] not in ("spacer",) and "y" not in el:
+            ny = flow_close(ctx, gap)
+            if ny is not None: y = max(y, ny)
+        elif ctx.flow and el["type"] not in ("spacer",): flow_close(ctx, gap)
         h = render(ctx, el, m, y, PW - 2 * m)
         if "y" not in el and not (el["type"] in ("line", "arrow", "dot", "pen", "underline", "marker") and ({"x1", "x", "points"} & set(el))): y += h + el.get("gap", gap)
     ends.append(y)
@@ -572,6 +640,7 @@ def main():
     pages = [dict(boxes=[{k: v for k, v in b.items() if k != "page"} for b in ctx.boxes if b["page"] == i],
                   images=[{k: v for k, v in im.items() if k != "page"} for im in ctx.images if im["page"] == i],
                   strokes=[{k: v for k, v in st.items() if k != "page"} for st in ctx.strokes if st["page"] == i],
+                  text=ctx.paras.get(i, []),
                   **({"paper": page_papers[i]} if page_papers[i] else {})) for i in range(ctx.pg + 1)]
     jp = os.path.join(ctx.tmp, "pages.json"); json.dump(pages, open(jp, "w"), ensure_ascii=False)
     cmd = [sys.executable, os.path.join(HERE, "build_goodnotes.py"), a.out, "--title", spec.get("title", "Notizen"), "--pages", jp]
