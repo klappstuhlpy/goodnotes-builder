@@ -202,7 +202,7 @@ def render_pen(ctx, el, x, y, w):
 UML = {"ä": "a", "ö": "o", "ü": "u", "Ä": "A", "Ö": "O", "Ü": "U"}
 
 
-def hand_polylines(text, size, font="cursive"):
+def hand_polylines(text, size, font="futural"):
     """-> (polylines in px relative to the top-left, width, height); umlauts = base letter + two dots; ß -> ss"""
     from HersheyFonts import HersheyFonts
     f = HersheyFonts(); f.load_default_font(font); f.normalize_rendering(size)
@@ -229,13 +229,14 @@ def hand_polylines(text, size, font="cursive"):
 
 
 def render_hand(ctx, el, x, y, w):
-    size = el.get("size", 40); font = el.get("font", "cursive"); color = el.get("color", "text"); width = el.get("width", "thin")
+    size = el.get("size", 40); font = el.get("font", "futural"); color = el.get("color", "text"); width = el.get("width", "thin")
     lines, tw, th = hand_polylines(el["text"], size, font)
     x0 = el.get("x", x); y0 = el.get("y", y)
     for n, l in enumerate(lines):
         pts = [(x0 + px, y0 + size - py) for px, py in l]
         if len(pts) == 2 and abs(pts[0][0] - pts[1][0]) < 1 and abs(pts[0][1] - pts[1][1]) < 1: pts = pts[:1]
-        add_stroke(ctx, pts if len(pts) > 1 else pts, color, width, line=False)
+        if el.get("wobble") and len(pts) > 1: pts = wobble(pts, el["wobble"], n + 11)
+        add_stroke(ctx, pts, color, width, line=False)
     return th * 1.5 if "y" not in el else 0
 
 
