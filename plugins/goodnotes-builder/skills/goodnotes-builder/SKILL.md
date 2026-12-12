@@ -3,7 +3,7 @@ name: goodnotes-builder
 description: Erzeugt .goodnotes-Dateien (GoodNotes-Notizbuch, 1..n Seiten A4) aus einer JSON-Spec - mit Papier (Karo/Linien/Punkte, Farbthemen), Titeln, Überschriften, Info-Boxen, verschiebbaren mehrfarbigen Textfeldern (fett/kursiv/unterstrichen/durchgestrichen), Tabellen, Bildern und mehreren Seiten. Nutzen bei "mach mir eine GoodNotes-Datei / Hefteintrag für GoodNotes".
 ---
 # goodnotes-builder (reverse-engineered, Format Version 24)
-Version: 0.5.0
+Version: 0.5.1
 
 ## Schnellstart
 1. Spec schreiben (siehe `examples/minimal.json`, `examples/hefteintrag.json`).

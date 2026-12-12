@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-12
+
+### Fixed
+- Paper objects use the exact GoodNotes scale (11/6 units per pt): page size 1091.347 x 1543.465, ruling 29.3333 and writing area now match native A4 papers (previously 0.1 unit smaller).
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
@@ -46,7 +51,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - Initial release: `.goodnotes` generator from a JSON spec (text boxes, tables, images, multiple pages, paper patterns) and format documentation.
 
-[Unreleased]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.5.0
 [0.4.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.4.0
 [0.3.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.3.0

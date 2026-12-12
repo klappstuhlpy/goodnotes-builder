@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 PW, PH = 1091.3, 1543.5
 S = 2.5  # raster pixels per page unit for generated images
-UNIT = 1091.3 / 595.28  # page units per pt
+UNIT = 11 / 6  # page units per pt
 SIZES = {"a3": (841.89, 1190.55), "a4": (595.28, 841.89), "a5": (419.53, 595.28), "letter": (612.0, 792.0)}
 
 

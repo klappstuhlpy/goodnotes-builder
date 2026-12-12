@@ -479,7 +479,7 @@ def parse_stroke_typed(raw):
 
 
 
-SCALE = 1091.3 / 595.28  # page units per PDF point
+SCALE = 11 / 6  # page units per PDF point (exact: A4 = 595.28 x 841.89 pt = 1091.347 x 1543.465 units, as in GoodNotes files)
 
 
 def paper_size(rec, wh, tag):
@@ -494,7 +494,7 @@ def paper_size(rec, wh, tag):
             sub = parse(x[2])
             for y in sub:
                 if y[0] == 1:
-                    y[2] = enc([[1, 2, enc([[1, 5, f32(44.0)], [2, 5, f32(58.667)]])], [2, 2, enc([[1, 5, f32(W - 88.0)], [2, 5, f32(H - 117.29)]])]])
+                    y[2] = enc([[1, 2, enc([[1, 5, f32(44.0)], [2, 5, f32(58.667)]])], [2, 2, enc([[1, 5, f32(W - 88.0)], [2, 5, f32(H - 117.36)]])]])
             x[2] = enc(sub)
     get(r, 2)[2] = enc(p); return enc(r)
 
