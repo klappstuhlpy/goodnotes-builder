@@ -43,6 +43,12 @@ Struktur-Tipp A4: Titel -> 2 Callouts nebeneinander -> Heading + Grafik -> Tabel
 - `scripts/build_goodnotes.py`: Low-Level-CLI: `OUT --title T [--pdf p.pdf] [--text paragraphs.json] [--boxes boxes.json] [--images images.json]`. `--text` = getippte, editierbare RTF-Absätze mit Farbe/Fett: `{"runs":[{"t":"..","color":"#b71c1c","b":true}],"style":"h|s|p|b"}` (h=34pt fett, s=Zwischenüberschrift, p=normal, b=Bullet, "" = Leerzeile). Nur dort geht Fett/gemischte Farbe im selben Absatz; Textfelder haben genau einen Stil.
 - Papier ist ein PDF-Hintergrund (nicht editierbar, wird in GoodNotes als Papier behandelt).
 
+## Wann was? (Regeln für Claude)
+- **Standard:** Fließtext, Überschriften, Listen, Tabellen- und Callout-Texte als **editierbare Textfelder**.
+- **Gezeichnet (Stiftstriche)** werden Tabellenraster, Überschrift-Unterstreichungen, Callout-Balken und alles, was eine Zeichnung ist (Rahmen, Pfeile, Kreise, Skizzen): per `pen`/`line`/`rect`/`ellipse`/`arrow`/`underline`. Tabellen haben standardmäßig ein von Hand gezogenes Raster (`"lines":"pen"`); `"decor":"image"` im Spec-Wurzelobjekt schaltet auf Bildbalken zurück.
+- **Handschrift-Text** (`"handwritten": true` im Wurzelobjekt oder Element `hand`) **nur, wenn der Nutzer ausdrücklich ein handgeschriebenes Handout/Hefteintrag o. Ä. verlangt.** Sonst nie.
+- Bilder nur für Grafiken/Diagramme, nicht für Text.
+
 ## Grenzen (ehrlich kommunizieren)
 - Nicht möglich/noch offen: echte Tabellen (Ersatz: Zellfelder). Papier: eigene PDFs mit der Geometrie der nativen GoodNotes-Papiere (Karo 16 pt, Linien 17,5 pt, pixelgenau verglichen), pro Seite wählbar über `pagebreak.paper`.
 - Element `hand`: Text → Strichschrift (Hershey, `pip install Hershey-Fonts`), in der App noch ungetestet.

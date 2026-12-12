@@ -51,6 +51,8 @@ class Ctx:
         self.tmp = tempfile.mkdtemp(); self.n = 0
         self.images, self.boxes, self.rects, self.strokes = [], [], [], []
         self.pg = 0
+        self.handwritten = bool(spec.get("handwritten"))
+        self.pen_decor = spec.get("decor", "pen") == "pen"
         self.base = ""
         self.mode = spec.get("mode", "card" if spec.get("editable") else "editable")  # editable | card | baked
 
@@ -240,16 +242,58 @@ def render_hand(ctx, el, x, y, w):
     return th * 1.5 if "y" not in el else 0
 
 
+
+def pen_bar(ctx, x1, y1, x2, y2, color, width="thick"):
+    """gezeichneter Balken/Strich (Handschriftobjekt) statt Bild"""
+    add_stroke(ctx, wobble([(x1, y1), (x2, y2)], 0.8, len(ctx.strokes) + 3), color, width)
+
+
+def hand_wrapped(ctx, text, x, y, w, size, color, font="futural", width="thin", wobble_amp=0.5, bullet_indent=0):
+    """Text als Handschrift mit Zeilenumbruch; Rückgabe: Höhe"""
+    plain = strip_markup(text).replace("→", "->").replace("–", "-").replace("•", "-"); yy = y
+    longest = max([hand_polylines(wd, size, font)[1] for wd in plain.split() if wd] or [0])
+    if longest > w - 10: size = max(size * (w - 10) / longest, size * 0.55)  # lange Wörter: Schrift verkleinern
+    for para in plain.split("\n"):
+        words = para.split(" "); cur = ""
+        lines = []
+        for wd in words:
+            test = (cur + " " + wd).strip()
+            if cur and hand_polylines(test, size, font)[1] > w - 10: lines.append(cur); cur = wd
+            else: cur = test
+        lines.append(cur)
+        for ln in lines:
+            render_hand(ctx, {"text": ln, "size": size, "font": font, "color": color, "width": width, "wobble": wobble_amp, "x": x, "y": yy}, x, yy, w); yy += size * 1.45
+    return yy - y
+
+
 def render(ctx, el, x, y, w):
     t = el["type"]; x = el.get("x", x); y = el.get("y", y); w = el.get("w", w)
     if t == "spacer": return el.get("h", 30)
     if t == "hand": return render_hand(ctx, el, x, y, w)
     if t in ("line", "underline", "pen", "dot", "rect", "ellipse", "arrow"): return render_pen(ctx, el, x, y, w)
+    if ctx.handwritten and t in ("title", "heading", "text", "callout"):
+        c = ctx.col(el.get("color"), "primary" if t != "text" else "text")
+        if t == "title":
+            h = hand_wrapped(ctx, el["text"], x, y, w, el.get("size", 48) * 1.0, c, width="medium"); pen_bar(ctx, x + 6, y + h, x + 6 + el.get("bar", 260), y + h, c); h += 14
+            if el.get("sub"): h += hand_wrapped(ctx, el["sub"], x, y + h, w, el.get("sub_size", 22) * 1.3, ctx.col("muted"))
+            return h
+        if t == "heading":
+            h = hand_wrapped(ctx, el["text"], x, y, w, el.get("size", 30) * 1.15, c, width="medium"); pen_bar(ctx, x + 6, y + h - 4, x + 6 + min(w, 220), y + h - 4, c, "medium"); return h + 8
+        if t == "text":
+            txt = el.get("text", "")
+            if "items" in el: txt = "\n".join("- " + i for i in el["items"])
+            return hand_wrapped(ctx, txt, x, y, w, el.get("size", 22) * 1.35, c)
+        ttl = el.get("title"); h = 0; col = ctx.col(el.get("color"), "primary")
+        if ttl: h += hand_wrapped(ctx, ttl, x + 22, y, w - 30, el.get("size", 21) * 1.45, col, width="medium")
+        h += hand_wrapped(ctx, el["text"], x + 22, y + h, w - 30, el.get("size", 21) * 1.35, ctx.col("text"))
+        pen_bar(ctx, x + 4, y, x + 4, y + h, col, "medium"); return h
     if t == "title":
         c = ctx.col(el.get("color"), "primary"); size = el.get("size", 48)
         h = place_box(ctx, el["text"], x, y, w, size, c, bold=True)
         bar = flat(rrect_img(el.get("bar", 260), 10, c, 5)); h += 4
-        place_image(ctx, ctx.asset(bar), x + 10, y + h, el.get("bar", 260), "bar"); h += 14
+        if ctx.pen_decor: pen_bar(ctx, x + 10, y + h + 5, x + 10 + el.get("bar", 260), y + h + 5, c)
+        else: place_image(ctx, ctx.asset(bar), x + 10, y + h, el.get("bar", 260), "bar")
+        h += 14
         if el.get("sub"): h += place_box(ctx, el["sub"], x, y + h, w, el.get("sub_size", 22), ctx.col("muted")) + 2
         return h
     if t == "heading":
@@ -261,7 +305,9 @@ def render(ctx, el, x, y, w):
             place_image(ctx, ctx.asset(flat(im)), x, y, pw, "heading"); return ph
         h = place_box(ctx, el["text"], x, y, w, size, c, bold=True)
         tw = min(w, font(size, True).getlength(strip_markup(el["text"])) + 30)
-        place_image(ctx, ctx.asset(flat(rrect_img(tw, 6, c, 3))), x + 10, y + h, tw, "bar"); return h + 10
+        if ctx.pen_decor: pen_bar(ctx, x + 10, y + h + 3, x + 10 + tw, y + h + 3, c, "medium")
+        else: place_image(ctx, ctx.asset(flat(rrect_img(tw, 6, c, 3))), x + 10, y + h, tw, "bar")
+        return h + 10
     if t == "text":
         size = el.get("size", 22); txt = el["text"] if "text" in el else ""
         if "items" in el: txt = "\n".join("• " + i for i in el["items"])
@@ -275,7 +321,8 @@ def render(ctx, el, x, y, w):
         mode = el.get("mode", "bar" if ctx.mode == "editable" else ("card" if ctx.mode == "card" else "baked"))
         if mode == "bar":  # accent bar beside two movable text boxes: nothing overlaps
             bw = w - 30; hb = box_height(body, size, bw); ht = (size * 1.4 + 12) if title else 0
-            place_image(ctx, ctx.asset(flat(rrect_img(8, ht + hb, c, 4))), x, y, 8, "bar")
+            if ctx.pen_decor: pen_bar(ctx, x + 4, y + 2, x + 4, y + ht + hb - 2, c, "medium")
+            else: place_image(ctx, ctx.asset(flat(rrect_img(8, ht + hb, c, 4))), x, y, 8, "bar")
             by = y
             if title: place_box(ctx, title, x + 22, by, bw, size + 3, c, ht, bold=True); by += ht
             place_box(ctx, body_m, x + 22, by, bw, size, ctx.col("text"), hb); return ht + hb
@@ -302,18 +349,43 @@ def render(ctx, el, x, y, w):
 
 
 def render_table_boxes(ctx, el, x, y, w):
-    """editable table: every cell a movable text box; header/row lines are thin picture bars between rows."""
+    """editable table: cells are movable text boxes (or handwriting); grid is drawn with pen strokes"""
     rows = el["rows"]; c = ctx.col(el.get("color"), "primary"); size = el.get("size", 21); ncol = len(rows[0])
-    f = font(size); head = el.get("header", True)
+    f = font(size); head = el.get("header", True); pen = ctx.pen_decor and el.get("lines", "pen") == "pen"
     weights = el.get("col_widths") or [max(max((f.getlength(l) for l in r[i].split("\n")), default=1) for r in rows) + 24 for i in range(ncol)]
-    tot = sum(weights); cw = [w * v / tot for v in weights]; yy = y
+    tot = sum(weights); cw = [w * v / tot for v in weights]; yy = y; ys = [y]
     for ri, r in enumerate(rows):
-        hs = [box_height(str(r[i]), size, cw[i], (ri == 0 and head) or i == 0) for i in range(ncol)]; rh = max(hs); xx = x
-        for i in range(ncol):
-            col = c if (ri == 0 and head) or i == 0 else ctx.col(el.get("cell_colors", {}).get(str(i), "text"))
-            place_box(ctx, str(r[i]), xx, yy, cw[i], size + (2 if ri == 0 and head else 0), col, rh, bold=(ri == 0 and head) or i == 0); xx += cw[i]
+        hd = ri == 0 and head
+        if ctx.handwritten:
+            if ri == 0:  # einheitliche Schriftgröße für die ganze Tabelle: so klein, dass das längste Wort jeder Spalte passt
+                fit = 1.0
+                for i in range(ncol):
+                    for rr in rows:
+                        for wd in strip_markup(str(rr[i])).split():
+                            lw = hand_polylines(wd, size * 1.3, "futural")[1]
+                            if lw > cw[i] - 22: fit = min(fit, (cw[i] - 22) / lw)
+                fit = max(fit, 0.55)
+            hs = []; xx = x
+            for i in range(ncol):
+                col = c if hd or i == 0 else ctx.col(el.get("cell_colors", {}).get(str(i), "text"))
+                hs.append(hand_wrapped(ctx, str(r[i]), xx + 8, yy + 4, cw[i] - 12, size * 1.3 * fit, col, width="medium" if hd else "thin") + 8); xx += cw[i]
+            rh = max(hs)
+        else:
+            hs = [box_height(str(r[i]), size, cw[i], hd or i == 0) for i in range(ncol)]; rh = max(hs); xx = x
+            for i in range(ncol):
+                col = c if hd or i == 0 else ctx.col(el.get("cell_colors", {}).get(str(i), "text"))
+                place_box(ctx, str(r[i]), xx, yy, cw[i], size + (2 if hd else 0), col, rh, bold=hd or i == 0); xx += cw[i]
         yy += rh
-        place_image(ctx, ctx.asset(flat(rrect_img(w, 4 if ri == 0 and head else 2, c if ri == 0 and head else tint(c, 0.6), 1))), x, yy + 1, w, "line"); yy += 6
+        if pen:
+            pen_bar(ctx, x, yy + 3, x + w, yy + 3, c if hd else tint(c, 0.3), "medium" if hd else "thin")
+        else:
+            place_image(ctx, ctx.asset(flat(rrect_img(w, 4 if hd else 2, c if hd else tint(c, 0.6), 1))), x, yy + 1, w, "line")
+        yy += 6; ys.append(yy)
+    if pen:  # Rahmen + Spaltenlinien von Hand
+        pen_bar(ctx, x, y - 2, x + w, y - 2, c, "medium"); pen_bar(ctx, x, y - 2, x, yy - 3, c, "thin"); pen_bar(ctx, x + w, y - 2, x + w, yy - 3, c, "thin")
+        xx = x
+        for i in range(ncol - 1):
+            xx += cw[i]; pen_bar(ctx, xx, y - 2, xx, yy - 3, tint(c, 0.3), "thin")
     return yy - y
 
 

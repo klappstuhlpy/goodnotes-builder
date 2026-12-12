@@ -46,6 +46,7 @@ Die komplette Spec-Referenz steht in [`docs/SPEC.md`](docs/SPEC.md).
 | Tabellen | als Textfeld je Zelle + Linien (GoodNotes hat keine echten Tabellen) |
 | Getippter Seitentext (RTF-Absätze) | funktioniert (Low-Level-CLI) |
 | Handschrift-Striche (Linie, Freihand, Punkt, Rahmen, Ellipse, Pfeil) | in GoodNotes getestet (Pfade, Rahmen, Ellipse, Punkt); gerade Formstriche werden als Pfad ausgegeben |
+| Tabellenraster/Unterstreichungen als Stiftstriche (`decor: pen`) | umgesetzt, Vorschau geprüft; in GoodNotes ungetestet |
 | Handschrift aus Text (Hershey-Strichschrift, Element `hand`) | umgesetzt, Vorschau geprüft; **in GoodNotes noch ungetestet** |
 | Papier mit Geometrie der nativen GoodNotes-Papiere (Karo 16 pt, Linien 17,5 pt) | funktioniert (PDF-Hintergrund, pixelgenau verglichen) |
 | Verschiedene Papiere pro Seite (`pagebreak.paper`) | in GoodNotes getestet, funktioniert (auch Seitenreihenfolge) |

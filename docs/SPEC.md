@@ -48,6 +48,13 @@ Pro Element überschreibbar: `heading` (`text|pill`), `callout` (`bar|card|baked
 
 Stiftelemente sind echte GoodNotes-Handschriftobjekte (radierbar, auswählbar). `width`: `thin` (2.0787), `medium` (5.2), `thick` (10.394) oder Zahl. `color`: Palettenname oder `#rrggbb`. Absolute Elemente (`x1`, `x`, `points`) verbrauchen keinen Platz im Fluss. Papiergeometrie: Karo 16 pt, Linien 17,5 pt (wie die nativen GoodNotes-Papiere).
 
+## Zeichnen und Handschrift (Wurzelfelder)
+| Feld | Wirkung |
+|---|---|
+| `"decor": "pen"` (Standard) / `"image"` | Tabellenraster, Unterstreichungen und Balken als Stiftstriche (`pen`) oder als Bilder |
+| `"handwritten": true` | Titel, Überschriften, Texte, Callouts und Tabellenzellen als Handschrift-Striche (Strichschrift, kein editierbarer Text). Nur auf ausdrücklichen Wunsch verwenden |
+| Tabelle `"lines": "image"` | einzelne Tabelle mit Bildlinien statt Stiftraster |
+
 ## Mini-Markup in allen Texten
 
 `**fett**`, `*kursiv*`, `__unterstrichen__`, `~~durchgestrichen~~`, `{red|farbiger Text}` (Palettenname oder `#hex`, kombinierbar: `{red|**fett rot**}`), `\` maskiert Zeichen.
