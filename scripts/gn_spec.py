@@ -14,6 +14,22 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 PW, PH = 1091.3, 1543.5
 S = 2.5  # raster pixels per page unit for generated images
+UNIT = 1091.3 / 595.28  # page units per pt
+SIZES = {"a3": (841.89, 1190.55), "a4": (595.28, 841.89), "a5": (419.53, 595.28), "letter": (612.0, 792.0)}
+
+
+def page_dims(paper, prev=None):
+    """paper spec (+ previous dims) -> dict(w, h in pt; tag like 'a5_1' / 'a4_2'; units). size/orientation not given -> inherited"""
+    paper = paper or {}; prev = prev or dict(name="a4", landscape=False, dims=SIZES["a4"])
+    name, land, dims = prev["name"], prev["landscape"], prev["dims"]
+    if "size" in paper:
+        sz = paper["size"]
+        if isinstance(sz, str): name = sz.lower(); dims = SIZES[name]
+        else: name = "custom"; dims = (float(sz[0]), float(sz[1]))
+    if "orientation" in paper: land = str(paper["orientation"]).lower().startswith("l")
+    w, h = (dims[1], dims[0]) if land else dims
+    return dict(name=name, landscape=land, dims=dims, w=w, h=h, tag="%s_%d" % (name, 2 if land else 1), uw=w * UNIT, uh=h * UNIT)
+
 
 PALETTES = {
     "ocean":    dict(primary="#1f4e8c", green="#2e7d32", red="#b71c1c", orange="#e65100", purple="#6a1b9a", teal="#00796b", text="#263238", muted="#607d8b"),
@@ -51,6 +67,7 @@ class Ctx:
         self.tmp = tempfile.mkdtemp(); self.n = 0
         self.images, self.boxes, self.rects, self.strokes = [], [], [], []
         self.pg = 0
+        self.sizes = []
         self.handwritten = bool(spec.get("handwritten"))
         self.pen_decor = spec.get("decor", "pen") == "pen"
         self.base = ""
@@ -141,15 +158,14 @@ def place_box(ctx, text, x, y, w, size, color, h=None, kind="text", bold=False):
 
 # ---------- pen strokes (handwriting objects): line / pen / dot / rect / ellipse / arrow / underline ----------
 import math, random as _random
-WIDTHS = {"thin": 2.0787, "medium": 5.2, "thick": 10.394}  # thin/thick = the two pen sizes measured in the sample files
+WIDTHS = {"thin": 2.0787, "medium": 5.2, "thick": 10.394, "small": 12.0, "large": 36.0}  # thin/thick = the two pen sizes measured in the sample files
 
 
-def add_stroke(ctx, pts, color, width, line=False):
-    # Gerade "Form"-Striche (leerer Pfad + Feld 9) werden von GoodNotes nicht gezeichnet -> immer als Pfad ausgeben
-    if len(pts) >= 2: pts = densify(pts, 14.0)
-    line = False
+def add_stroke(ctx, pts, color, width, line=False, hl=False, extra=None):
+    # Standard: Striche als Pfad. line=True / extra["shape"]: native GoodNotes-Formstriche (Option "native": true)
+    if not line and not extra and len(pts) >= 2: pts = densify(pts, 14.0)
     ctx.strokes.append(dict(points=[[round(float(px), 2), round(float(py), 2)] for px, py in pts], color=ctx.col(color, "text"),
-                            width=WIDTHS.get(width, width) if isinstance(width, str) else float(width), line=line, page=ctx.pg))
+                            width=WIDTHS.get(width, width) if isinstance(width, str) else float(width), line=line, page=ctx.pg, **({"highlighter": True} if hl else {}), **(extra or {})))
 
 
 def densify(pts, step=14.0):
@@ -174,7 +190,7 @@ def render_pen(ctx, el, x, y, w):
     if t == "line":
         a = (el["x1"], el["y1"]) if "x1" in el else (x, y + 5); b = (el["x2"], el["y2"]) if "x2" in el else (x + w, y + 5)
         if amp: add_stroke(ctx, wobble([a, b], amp, seed), color, width)
-        else: add_stroke(ctx, [a, b], color, width, line=True)
+        else: add_stroke(ctx, [a, b], color, width, line=bool(el.get("native")))
         return 0 if "x1" in el else 12
     if t == "underline":
         x1 = el.get("x1", x); x2 = el.get("x2", x1 + el.get("w", w)); yy = el.get("y1", y)
@@ -183,17 +199,29 @@ def render_pen(ctx, el, x, y, w):
         pts = [tuple(p) for p in el["points"]]
         if el.get("closed"): pts.append(pts[0])
         add_stroke(ctx, wobble(pts, amp, seed) if amp else pts, color, width); return 0
+    if t == "marker":  # Textmarker: halbtransparenter Strich (Größen small=12, medium=24, large=36)
+        sz = {"small": 12.0, "medium": 24.0, "large": 36.0}.get(el.get("size", "medium"), el.get("size", 24.0)); col = el.get("color", "#ffff36")
+        if "points" in el: pts = [tuple(p) for p in el["points"]]
+        elif "x1" in el: pts = [(el["x1"], el["y1"]), (el["x2"], el["y2"])]
+        else: pts = [(x, y + sz / 2), (x + el.get("w", w), y + sz / 2)]
+        add_stroke(ctx, wobble(pts, amp, seed) if amp else pts, col, sz, hl=True); return 0 if ("x1" in el or "points" in el) else sz + 6
     if t == "dot":
         add_stroke(ctx, [(el["x"], el["y"])], color, el.get("width", "thick")); return 0
     if t == "rect":
         rw, rh = el.get("w", w), el.get("h", 100); pts = [(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh), (x, y)]
-        add_stroke(ctx, wobble(pts, amp, seed) if amp else densify(pts, 60), color, width); return rh if "y" not in el else 0
+        if el.get("native"): add_stroke(ctx, [(x, y)], color, width, extra={"shape": {"rect": [x + rw / 2, y + rh / 2, rw, rh]}})
+        else: add_stroke(ctx, wobble(pts, amp, seed) if amp else densify(pts, 60), color, width)
+        return rh if "y" not in el else 0
     if t == "ellipse":
         rw, rh = el.get("w", w), el.get("h", 100); n = 48
         pts = [(x + rw / 2 + rw / 2 * math.cos(2 * math.pi * i / n - math.pi / 2), y + rh / 2 + rh / 2 * math.sin(2 * math.pi * i / n - math.pi / 2)) for i in range(n + 3)]
-        add_stroke(ctx, wobble(pts, amp, seed) if amp else pts, color, width); return rh if "y" not in el else 0
+        if el.get("native"): add_stroke(ctx, [(x, y)], color, width, extra={"shape": {"ellipse": [x + rw / 2, y + rh / 2, rw / 2, rh / 2, 0.0]}})
+        else: add_stroke(ctx, wobble(pts, amp, seed) if amp else pts, color, width)
+        return rh if "y" not in el else 0
     if t == "arrow":
         x1, y1, x2, y2 = el["x1"], el["y1"], el["x2"], el["y2"]; ang = math.atan2(y2 - y1, x2 - x1); L = el.get("head", 28)
+        if el.get("native"):  # native GoodNotes-Pfeil (Objekt mit Pfeilspitze)
+            add_stroke(ctx, [(x1, y1), (x2, y2)], color, width if not isinstance(width, str) else 3.0, extra={"kind": "arrow"}); return 0
         add_stroke(ctx, wobble([(x1, y1), (x2, y2)], amp, seed) if amp else [(x1, y1), (x2, y2)], color, width, line=not amp)
         add_stroke(ctx, [(x2 - L * math.cos(ang - 0.45), y2 - L * math.sin(ang - 0.45)), (x2, y2), (x2 - L * math.cos(ang + 0.45), y2 - L * math.sin(ang + 0.45))], color, width); return 0
     raise ValueError(t)
@@ -281,7 +309,7 @@ def render(ctx, el, x, y, w):
     t = el["type"]; x = el.get("x", x); y = el.get("y", y); w = el.get("w", w)
     if t == "spacer": return el.get("h", 30)
     if t == "hand": return render_hand(ctx, el, x, y, w)
-    if t in ("line", "underline", "pen", "dot", "rect", "ellipse", "arrow"): return render_pen(ctx, el, x, y, w)
+    if t in ("line", "underline", "pen", "dot", "rect", "ellipse", "arrow", "marker"): return render_pen(ctx, el, x, y, w)
     if ctx.handwritten and t in ("title", "heading", "text", "callout"):
         c = ctx.col(el.get("color"), "primary" if t != "text" else "text")
         if t == "title":
@@ -446,7 +474,7 @@ def draw_runs(d, k, b, ctx):
 def preview(ctx, pdf, out):
     k = 0.7; npg = ctx.pg + 1; outs = []
     for pg in range(npg):
-        canvas = Image.new("RGB", (int(PW * k), int(PH * k)), "#ffffff")
+        canvas = Image.new("RGB", (int(ctx.sizes[pg]["uw"] * k), int(ctx.sizes[pg]["uh"] * k)), "#ffffff")
         pp = (getattr(ctx, "page_papers", None) or [None] * npg)[pg]; pdf_pg = pp["pdf"] if pp else pdf
         if pdf_pg and os.path.exists(pdf_pg):
             tmp = os.path.join(ctx.tmp, "bg"); subprocess.run(["pdftoppm", "-r", "60", "-png", "-singlefile", pdf_pg, tmp], check=False)
@@ -458,7 +486,19 @@ def preview(ctx, pdf, out):
         for b in [i for i in ctx.boxes if i["page"] == pg]: draw_runs(d, k, b, ctx)
         for st in [i for i in ctx.strokes if i["page"] == pg]:
             pts = [(px * k, py * k) for px, py in st["points"]]; wd = max(1, int(st["width"] * k))
+            sh = st.get("shape")
+            if sh and "rect" in sh:
+                cx, cy, rw, rh = sh["rect"]; d.rectangle([(cx - rw / 2) * k, (cy - rh / 2) * k, (cx + rw / 2) * k, (cy + rh / 2) * k], outline=st["color"], width=wd); continue
+            if sh and "ellipse" in sh:
+                cx, cy, rx, ry = sh["ellipse"][:4]; d.ellipse([(cx - rx) * k, (cy - ry) * k, (cx + rx) * k, (cy + ry) * k], outline=st["color"], width=wd); continue
+            if st.get("kind") == "arrow" and len(pts) >= 2:
+                (ax, ay), (bx, by) = pts[:2]; d.line([ax, ay, bx, by], fill=st["color"], width=wd); ang = math.atan2(by - ay, bx - ax)
+                for sgn in (-1, 1): d.line([bx, by, bx - 28 * k * math.cos(ang + sgn * 0.45), by - 28 * k * math.sin(ang + sgn * 0.45)], fill=st["color"], width=wd)
+                continue
             if len(pts) == 1: pts = [pts[0], (pts[0][0] + 0.3, pts[0][1])]
+            if st.get("highlighter"):
+                ov = Image.new("RGBA", canvas.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov); rgb = tuple(int(st["color"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+                od.line(pts, fill=rgb + (128,), width=wd, joint="curve"); canvas = Image.alpha_composite(canvas.convert("RGBA"), ov).convert("RGB"); d = ImageDraw.Draw(canvas); continue
             d.line(pts, fill=st["color"], width=wd, joint="curve")
             for (px, py) in (pts[0], pts[-1]): d.ellipse([px - wd / 2, py - wd / 2, px + wd / 2, py + wd / 2], fill=st["color"])
         o = out if npg == 1 else out.replace(".png", "_%d.png" % (pg + 1)); canvas.save(o); outs.append(o)
@@ -468,7 +508,7 @@ def preview(ctx, pdf, out):
 def check(ctx):
     warn = []
     for i, (x, y, w, h, kind, pg) in enumerate(ctx.rects):
-        if x < 0 or y < 0 or x + w > PW + 0.5 or y + h > PH + 0.5: warn.append("Seite %d: außerhalb der Seite: %s bei (%.0f,%.0f) %.0fx%.0f" % (pg + 1, kind, x, y, w, h))
+        if x < 0 or y < 0 or x + w > ctx.sizes[pg]["uw"] + 0.5 or y + h > ctx.sizes[pg]["uh"] + 0.5: warn.append("Seite %d: außerhalb der Seite: %s bei (%.0f,%.0f) %.0fx%.0f" % (pg + 1, kind, x, y, w, h))
         for (x2, y2, w2, h2, k2, pg2) in ctx.rects[i + 1:]:
             if pg2 != pg: continue
             if "card" in (kind, k2) and (kind == "card-text" or k2 == "card-text"): continue
@@ -497,32 +537,36 @@ def verify(path):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--preview"); ap.add_argument("--mode", choices=["editable", "card", "baked"], help="editable (default): all text in movable boxes; card: tinted cards behind boxes; baked: text inside pictures")
     a = ap.parse_args(); spec = json.load(open(a.spec, encoding="utf-8")); spec["mode"] = a.mode or spec.get("mode", "editable"); ctx = Ctx(spec); ctx.base = os.path.dirname(os.path.abspath(a.spec))
+    global PW, PH
     m = spec.get("margin", 60); gap = spec.get("gap", 24); top = spec.get("top", m); y = top; ends = []; page_paper_spec = {}
+    cur_dims = page_dims(spec.get("paper")); ctx.sizes.append(cur_dims); PW, PH = cur_dims["uw"], cur_dims["uh"]
     for el in spec["elements"]:
         if el["type"] == "pagebreak":
             ends.append(y); ctx.pg += 1; y = top
-            if el.get("paper"): page_paper_spec[ctx.pg] = el["paper"]
+            if el.get("paper"): page_paper_spec[ctx.pg] = el["paper"]; cur_dims = page_dims(el["paper"], cur_dims)
+            ctx.sizes.append(cur_dims); PW, PH = cur_dims["uw"], cur_dims["uh"]
             continue
         h = render(ctx, el, m, y, PW - 2 * m)
-        if "y" not in el and not (el["type"] in ("line", "arrow", "dot", "pen", "underline") and ({"x1", "x", "points"} & set(el))): y += h + el.get("gap", gap)
+        if "y" not in el and not (el["type"] in ("line", "arrow", "dot", "pen", "underline", "marker") and ({"x1", "x", "points"} & set(el))): y += h + el.get("gap", gap)
     ends.append(y)
     sys.path.insert(0, HERE); from paper import make_paper, geometry
     cache = {}
-    def resolve(paper):
-        """paper spec -> dict(pdf, spacing, first, pattern) (same spec -> same pdf path, so it is registered once)"""
+    def resolve(paper, dims):
+        """paper spec -> dict(pdf, spacing, first, pattern, size, tag) (same spec + size -> same pdf path, so it is registered once)"""
         if not paper: return None
-        key = json.dumps(paper, sort_keys=True)
+        key = json.dumps(paper, sort_keys=True) + dims["tag"]
         if key not in cache:
             if "pdf" in paper: cache[key] = dict(pdf=os.path.join(ctx.base, paper["pdf"]))
             else:
                 pat, sp, fi = geometry(paper.get("pattern", "squares"), paper.get("spacing"), paper.get("first"))
                 out = os.path.join(ctx.tmp, "paper%d.pdf" % len(cache))
-                make_paper(out, pat, paper.get("theme", "white"), sp, fi)
-                cache[key] = dict(pdf=out, spacing=sp, first=fi, pattern=pat)
+                make_paper(out, pat, paper.get("theme", "white"), sp, fi, size=(dims["w"], dims["h"]))
+                cache[key] = dict(pdf=out, spacing=sp, first=fi, pattern=pat, size=[dims["w"], dims["h"]], tag=dims["tag"])
         return cache[key]
-    page_papers = []; cur = resolve(spec.get("paper"))
+    page_papers = []; cur = resolve(spec.get("paper"), ctx.sizes[0])
     for pg_i in range(ctx.pg + 1):
-        if pg_i in page_paper_spec: cur = resolve(page_paper_spec[pg_i])
+        if pg_i in page_paper_spec: cur = resolve(page_paper_spec[pg_i], ctx.sizes[pg_i])
+        elif cur and ctx.sizes[pg_i]["tag"] != ctx.sizes[max(pg_i - 1, 0)]["tag"]: cur = resolve(spec.get("paper"), ctx.sizes[pg_i])
         page_papers.append(cur)
     pdf = page_papers[0]["pdf"] if page_papers[0] else None; ctx.page_papers = page_papers
     pages = [dict(boxes=[{k: v for k, v in b.items() if k != "page"} for b in ctx.boxes if b["page"] == i],
@@ -535,7 +579,7 @@ def main():
     subprocess.run(cmd, check=True)
     for w in check(ctx): print("WARNUNG:", w)
     for i, e in enumerate(ends):
-        if e > PH: print("WARNUNG: Seite %d: Inhalt (%.0f) länger als die Seite (%.0f) - 'pagebreak' einfügen" % (i + 1, e, PH))
+        if e > ctx.sizes[i]["uh"]: print("WARNUNG: Seite %d: Inhalt (%.0f) länger als die Seite (%.0f) - 'pagebreak' einfügen" % (i + 1, e, ctx.sizes[i]["uh"]))
     errs = verify(a.out); print("Selbsttest:", "OK" if not errs else errs)
     if a.preview: print("Vorschau:", ", ".join(preview(ctx, pdf, a.preview)))
 

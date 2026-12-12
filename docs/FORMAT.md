@@ -41,3 +41,14 @@ Die Ordnungsschlüssel (Seitenobjekt, Feld 4.1) werden lexikografisch sortiert: 
 
 ## Handschrift-Striche
 Notiz-Paar aus Header `{1 UUID, 2 ident{1:2,2:rand32}, 8 Autor, 9 Zähler, 14:5381, 16:24}` und Datensatz `{7:{1 UUID, 2 bv41-Blob, 4 Farbe{r,g,b,a f32}, 6 '', 7 {1:{1 Zeichenindex, 2 rand32}}, 9 Form|leer, 14:1 wenn gelöscht, 15 ident, 20 '', 21:24}}`. Blob: `"tpl\0"` + u32 Gesamtlänge + Schema `vuA(v)A(S(uu))A(S(uuuu))vA(f)\0` + Little-Endian-Körper: u16 2, f32 Stiftbreite, u32-Anzahl + u16-Befehle (0 Move, 1 Quad), Move-Punkte (x,y), Quad-Segmente (cx,cy,x,y), u16 1, u32 0. Gerade Linie = Form in Feld 9 `{1:Punkt,1:Punkt,5:{2:1},15:Breite}` mit leerem Pfad. Breiten: dünn 2.0787, dick 10.394.
+
+## Seitenformat
+Das Papierobjekt (Ereignis 2) enthält die Seitengröße in Seiteneinheiten: Feld `8` = `{1: f32 Breite, 2: f32 Höhe}` (pt x 1091.3/595.28; A4 hochkant 1091.3 x 1543.5, A5 769.14 x 1091.3, A3 1543.5 x 2182.7, A4 quer 1543.5 x 1091.3). Das Papier-PDF hat dieselbe MediaBox. Feld `9` (Name) heißt `<uuid5>_<größe>_<ausrichtung>_2 - White`, Ausrichtung 1 = hoch, 2 = quer. Schreibbereich `18.1` = (44, 58.667)-(Breite-88, Höhe-117.29). Pro Seite wird das Papierobjekt über Feld `3.1` des Seitenobjekts (Ereignis 54) referenziert; eine Datei kann mehrere Formate enthalten.
+
+## Textmarker
+Ein Strich wie oben, mit Farbe `{r,g,b,a=0.5}` (Standard 1, 1, 0.21176) und zusätzlichem Feld `5: 1` im Strichdatensatz. Stiftbreiten 12 / 24 / 36 (klein / mittel / groß) stehen im Blob und im `15` der Form. Gerade Marker-Striche sind Formstriche mit leerem Pfad.
+
+## Formen und Pfeile
+- **Formstrich** (Strichdatensatz, Feld 9): `{1|3|4: Geometrie, 5: {2: 1}, 15: f32 Breite}` bei leerem Pfad im Blob (Breite steht im Blob). Linie = Feld `1`: **eine** Nachricht mit zwei Punkten `{1: p0, 1: p1}`; Rechteck = Feld `3`: `{1: Mittelpunkt, 2: Größe}`; Ellipse = Feld `4`: `{1: Mittelpunkt, 2: Radien, 3: f32 Drehung}`. (Frühere Fehlerquelle: Punkte getrennt statt in einer Nachricht - GoodNotes zeichnete die Linie dann nicht.)
+- **Formobjekt** (Datensatztyp 9, Header-Version 24): `{1 uuid, 2 {1: Ursprung, 2: Größe} (Rahmen), 3 ident, 4 Geometrie wie oben, 5 uuid des Umriss-Strichs, 6 '', 7 Füllfarbe (Stiftfarbe, a=0.1), 15 {2: rand}, 18: 24}`. Ellipsenrahmen sind um ca. 9 Einheiten je Seite größer als der Radius. Wird vom Builder noch nicht erzeugt.
+- **Pfeil** (Datensatztyp 22, Header-Version 31): `{1 uuid, 2: 31, 3 ident{1:1,2:rand}, 7 Reihenfolge, 21 (gerade) {1:{1: Start}, 3:{1: Ende}, 5:{2: Mitte}} | 20 (kurvig) {1:{1: Start}, 2: Kontrollpunkt, 2: Kontrollpunkt, 3:{1: Ende}}, 31: 1, 32 {1: f32 Breite, 2 {1: ''}, 3 {1: {r,g,b,a}}}}`. Der Builder erzeugt gerade Pfeile.

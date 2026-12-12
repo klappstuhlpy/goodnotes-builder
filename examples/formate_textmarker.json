@@ -1,0 +1,13 @@
+{"title":"Formate und Textmarker","palette":"ocean","paper":{"pattern":"squares","theme":"white","size":"a5"},
+ "elements":[{"type":"title","text":"A5 hochkant","bar":160,"size":40},
+  {"type":"text","items":["Textmarker klein, mittel, groß"],"size":22},
+  {"type":"marker","x1":70,"y1":330,"x2":420,"y2":330,"size":"small"},
+  {"type":"marker","x1":70,"y1":380,"x2":420,"y2":380,"size":"medium"},
+  {"type":"marker","x1":70,"y1":450,"x2":420,"y2":450,"size":"large","color":"#7fff7f"},
+  {"type":"pagebreak","paper":{"pattern":"lines","theme":"white","size":"a4","orientation":"landscape"}},
+  {"type":"title","text":"A4 quer, liniert"},
+  {"type":"text","items":["Hier steht Text im Querformat"],"size":24},
+  {"type":"pagebreak","paper":{"pattern":"squares","theme":"yellow","size":"a3","orientation":"portrait"}},
+  {"type":"title","text":"A3 hochkant, kariert gelb"},
+  {"type":"pagebreak","paper":{"pattern":"dots","theme":"white","size":"a4"}},
+  {"type":"title","text":"Zurück zu A4 hochkant"}]}

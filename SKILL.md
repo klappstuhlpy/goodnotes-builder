@@ -48,6 +48,7 @@ Struktur-Tipp A4: Titel -> 2 Callouts nebeneinander -> Heading + Grafik -> Tabel
 - **Gezeichnet (Stiftstriche)** werden Tabellenraster, Überschrift-Unterstreichungen, Callout-Balken und alles, was eine Zeichnung ist (Rahmen, Pfeile, Kreise, Skizzen): per `pen`/`line`/`rect`/`ellipse`/`arrow`/`underline`. Tabellen haben standardmäßig ein von Hand gezogenes Raster (`"lines":"pen"`); `"decor":"image"` im Spec-Wurzelobjekt schaltet auf Bildbalken zurück.
 - **Handschrift-Text** (`"handwritten": true` im Wurzelobjekt oder Element `hand`) **nur, wenn der Nutzer ausdrücklich ein handgeschriebenes Handout/Hefteintrag o. Ä. verlangt.** Sonst nie.
 - Bilder nur für Grafiken/Diagramme, nicht für Text.
+- **Hervorheben** wichtiger Begriffe mit `marker` (halbtransparent, `y` auf der Textzeile). Seitenformate (A3/A4/A5, quer) über `paper.size`/`orientation`; Seitengrößen nie raten, die Elemente passen sich an die Seitengröße an.
 
 ## Grenzen (ehrlich kommunizieren)
 - Nicht möglich/noch offen: echte Tabellen (Ersatz: Zellfelder). Papier: eigene PDFs mit der Geometrie der nativen GoodNotes-Papiere (Karo 16 pt, Linien 17,5 pt, pixelgenau verglichen), pro Seite wählbar über `pagebreak.paper`.

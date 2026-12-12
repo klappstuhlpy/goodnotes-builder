@@ -11,7 +11,7 @@ Usage:
         styles: h = bold 34pt heading, p = normal 18pt (default), b = bullet, "" empty line
 Both can be combined.
 """
-import argparse, json, os, random, shutil, struct, subprocess, sys, tempfile, uuid, zipfile
+import argparse, json, os, random, re, shutil, struct, subprocess, sys, tempfile, uuid, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TPL = os.path.join(HERE, "..", "template")
@@ -426,20 +426,45 @@ def stroke_typed(path, width):
     return raw
 
 
+def shape_geom(g, pt=None):
+    """geometry message of a native shape: line = two points inside one message; rect = (center, size); ellipse = (center, radii, rotation)"""
+    pt = pt or (lambda p: enc([[1, 5, f32(p[0])], [2, 5, f32(p[1])]]))
+    if "line" in g: return enc([[1, 2, pt(g["line"][0])], [1, 2, pt(g["line"][1])]])
+    if "rect" in g: c = g["rect"]; return enc([[1, 2, pt(c[0:2])], [2, 2, pt(c[2:4])]])
+    c = g["ellipse"]; return enc([[1, 2, pt(c[0:2])], [2, 2, pt(c[2:4])], [3, 5, f32(c[4] if len(c) > 4 else 0.0)]])
+
+
 def stroke_records(st, counter, order):
     """notes records (header + stroke) for one pen stroke.
     st: {"points": [[x,y],..] , "color": "#rrggbb", "width": 2.0787, "line": true (2 points -> straight-line shape)}"""
     u = uid(); ident = enc([[1, 0, 2], [2, 0, r32()]]); pts = [tuple(map(float, p)) for p in st["points"]]
     width = float(st.get("width", 2.0787)); col = hexcolor(st.get("color", "#1e1b1b"))
     hdr = enc([[1, 2, u.encode()], [2, 2, ident], [8, 0, AUTHOR], [9, 0, counter], [14, 0, 5381], [16, 0, 24]])
+    hl = bool(st.get("highlighter")); alpha = float(st.get("alpha", 0.5 if hl else 1.0))
     line = st.get("line", False) and len(pts) == 2
-    typed = stroke_typed(None if line else pts, width)
     pt = lambda p: enc([[1, 5, f32(p[0])], [2, 5, f32(p[1])]])
-    shape = enc([[1, 2, pt(pts[0])], [1, 2, pt(pts[1])], [5, 2, enc([[2, 0, 1]])], [15, 5, f32(width)]]) if line else b""
+    geom = st.get("shape")  # native outline shapes: {"rect": [cx, cy, w, h]} | {"ellipse": [cx, cy, rx, ry, rot]}
+    if line: geom = {"line": [pts[0], pts[1]]}
+    typed = stroke_typed(None if geom else pts, width)
+    shape = b""
+    if geom: shape = enc([[1 if "line" in geom else 3 if "rect" in geom else 4, 2, shape_geom(geom, pt)], [5, 2, enc([[2, 0, 1]])], [15, 5, f32(width)]])
     id7 = enc([[1, 2, enc(([[1, 0, order]] if order else []) + [[2, 0, r32()]])]])
-    inner = [[1, 2, u.encode()], [2, 2, lz4_literal(typed)], [4, 2, enc([[1, 5, f32(col[0])], [2, 5, f32(col[1])], [3, 5, f32(col[2])], [4, 5, f32(1.0)]])],
+    inner = [[1, 2, u.encode()], [2, 2, lz4_literal(typed)], [4, 2, enc([[1, 5, f32(col[0])], [2, 5, f32(col[1])], [3, 5, f32(col[2])], [4, 5, f32(alpha)]])]] + ([[5, 0, 1]] if hl else []) + [
              [6, 2, b""], [7, 2, id7], [9, 2, shape], [15, 2, ident], [20, 2, b""], [21, 0, 24]]
     return hdr, enc([[7, 2, enc(inner)]])
+
+
+def arrow_records(st, counter, order):
+    """native straight arrow object (record type 22, format version 31): start, end and midpoint + style (width, colour)."""
+    u = uid(); ident = enc([[1, 0, 1], [2, 0, r32()]]); p0, p1 = [tuple(map(float, p)) for p in st["points"][:2]]
+    hdr = enc([[1, 2, u.encode()], [2, 2, ident], [8, 0, AUTHOR], [9, 0, counter], [14, 0, 5381], [16, 0, 31]])
+    pt = lambda p: enc([[1, 5, f32(p[0])], [2, 5, f32(p[1])]])
+    mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2); col = hexcolor(st.get("color", "#1e1b1b"))
+    geo = enc([[1, 2, enc([[1, 2, pt(p0)]])], [3, 2, enc([[1, 2, pt(p1)]])], [5, 2, enc([[2, 2, pt(mid)]])]])
+    style = enc([[1, 5, f32(float(st.get("width", 3.0)))], [2, 2, enc([[1, 2, b""]])],
+                 [3, 2, enc([[1, 2, enc([[1, 5, f32(col[0])], [2, 5, f32(col[1])], [3, 5, f32(col[2])], [4, 5, f32(1.0)]])]])]])
+    id7 = enc([[1, 2, enc(([[1, 0, order]] if order else []) + [[2, 0, r32()]])]])
+    return hdr, enc([[22, 2, enc([[1, 2, u.encode()], [2, 0, 31], [3, 2, ident], [7, 2, id7], [21, 2, geo], [31, 0, 1], [32, 2, style]])]])
 
 
 def parse_stroke_typed(raw):
@@ -457,7 +482,24 @@ def parse_stroke_typed(raw):
 SCALE = 1091.3 / 595.28  # page units per PDF point
 
 
-def paper_geometry(rec, spacing, first, pattern):
+def paper_size(rec, wh, tag):
+    """page size of a paper object (event 2): field 8 = (width, height) in page units, 9 = name '<uuid>_<size>_<orient>_2 - White',
+    18.1 = writing area (44, 58.667)-(W-88, H-117.29). wh = (w_pt, h_pt)."""
+    if not wh: return rec
+    W, H = wh[0] * SCALE, wh[1] * SCALE; r = parse(rec); p = parse(get(r, 2)[2])
+    for x in p:
+        if x[0] == 8: x[2] = enc([[1, 5, f32(W)], [2, 5, f32(H)]])
+        elif x[0] == 9 and tag: x[2] = re.sub(r"_[a-z0-9]+_[12]_2 -", "_%s_2 -" % tag, x[2].decode()).encode()
+        elif x[0] == 18:
+            sub = parse(x[2])
+            for y in sub:
+                if y[0] == 1:
+                    y[2] = enc([[1, 2, enc([[1, 5, f32(44.0)], [2, 5, f32(58.667)]])], [2, 2, enc([[1, 5, f32(W - 88.0)], [2, 5, f32(H - 117.29)]])]])
+            x[2] = enc(sub)
+    get(r, 2)[2] = enc(p); return enc(r)
+
+
+def paper_geometry(rec, spacing, first, pattern, height=1543.5):
     """patch ruling metadata of a paper object (event 2): f64 7 and 12.1 = spacing in page units,
     18.2 = spacing - 0.5pt, 18.1.1.y = start of the writing area (lined paper: first line - 1 spacing)."""
     if not spacing: return rec
@@ -472,12 +514,12 @@ def paper_geometry(rec, spacing, first, pattern):
                 if y[0] == 2: y[2] = f32(u - 0.5 * SCALE)
                 if y[0] == 1 and pattern == "lines":
                     rr = parse(y[2]); p1 = parse(rr[0][2]); p1[1][2] = f32((first + 0.5) * SCALE - u); rr[0][2] = enc(p1)
-                    p2 = parse(rr[1][2]); p2[1][2] = f32(1422.5); rr[1][2] = enc(p2); y[2] = enc(rr)
+                    p2 = parse(rr[1][2]); p2[1][2] = f32(height - 121.0); rr[1][2] = enc(p2); y[2] = enc(rr)
             x[2] = enc(sub)
     get(r, 2)[2] = enc(p); return enc(r)
 
 
-def extra_paper_events(att, paper, name_uuid, size, spacing, first, pattern):
+def extra_paper_events(att, paper, name_uuid, size, spacing, first, pattern, wh=None, tag=None):
     """events that register an additional paper (attachment + paper object), cloned from a sample"""
     recs = stream_read(open(os.path.join(TPL, "paper_events.pb"), "rb").read()); out = []
     for r in recs:
@@ -493,7 +535,10 @@ def extra_paper_events(att, paper, name_uuid, size, spacing, first, pattern):
                     if x[0] == 11 and x[1] == 2: x[2] = uid().encode()
                     if fld[0] == 6 and x[0] == 5: x[2] = size
                 fld[2] = enc(sub)
-        out.append(paper_geometry(enc(rr), spacing, first, pattern) if rr[1][0] == 2 else enc(rr))
+        if rr[1][0] == 2:
+            rec2 = paper_size(enc(rr), wh, tag)
+            out.append(paper_geometry(rec2, spacing, first, pattern, wh[1] * SCALE if wh else 1543.5))
+        else: out.append(enc(rr))
     return out
 
 
@@ -540,7 +585,7 @@ def main():
             hd, el = textbox_records(runs, float(bx["x"]), float(bx["y"]), float(bx.get("w", 400)), float(bx.get("size", 21)), bx.get("color"), base + 500 + n, bx.get("h"))
             recs += [hd, el]; evs += textbox_events(npg)
         for n, st in enumerate(pg.get("strokes", [])):
-            hd, el = stroke_records(st, base + 700 + n, n)
+            hd, el = (arrow_records if st.get("kind") == "arrow" else stroke_records)(st, base + 700 + n, n)
             recs += [hd, el]; evs += textbox_events(npg)
         if paras and pi: evs += textbox_events(npg)
         notes = (stream_write(recs) if recs else b"") + (build_notes(paras, base + 800) if paras else b"")
@@ -552,7 +597,8 @@ def main():
     paper_uuid = [x[2] for x in parse(er[2]) if x[0] == 1][0].decode()
     if has: er = er[:-1] + evs_content[0] + er[-1:]
     if len(pages) > 1: er = [r.replace(b"O3oBn", b"4N5R-") for r in er]  # first page must sort before later pages
-    er[2] = paper_geometry(er[2], p0.get("spacing"), p0.get("first"), p0.get("pattern"))
+    er[2] = paper_size(er[2], p0.get("size"), p0.get("tag"))
+    er[2] = paper_geometry(er[2], p0.get("spacing"), p0.get("first"), p0.get("pattern"), p0["size"][1] * SCALE if p0.get("size") else 1543.5)
     import hashlib
     keys = ["AM~SA"] + ["%sM~SA" % chr(ord("B") + i) for i in range(len(pages))]
     known = {os.path.abspath(a.pdf) if a.pdf else None: paper_uuid}; extra_att = []
@@ -564,7 +610,7 @@ def main():
             digest = hashlib.sha256(open(dst, "rb").read()).hexdigest()
             pap = str(uuid.uuid5(uuid.NAMESPACE_URL, "paper2" + digest)).upper(); nm = str(uuid.uuid5(uuid.NAMESPACE_URL, digest)).upper()
             shutil.copy(os.path.join(root, "search", ATT), os.path.join(root, "search", att))
-            er += extra_paper_events(att, pap, nm, os.path.getsize(dst), pp.get("spacing"), pp.get("first"), pp.get("pattern"))
+            er += extra_paper_events(att, pap, nm, os.path.getsize(dst), pp.get("spacing"), pp.get("first"), pp.get("pattern"), pp.get("size"), pp.get("tag"))
             known[key] = pap; att_index.append(att); extra_att.append(att)
         blk, _ = page_event_block(note_ids[pi], keys[pi - 1] if pi == 1 else keys[pi - 1], DOC, known[key])
         er += blk + evs_content[pi]

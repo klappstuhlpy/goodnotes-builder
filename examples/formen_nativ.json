@@ -1,0 +1,13 @@
+{"title":"Native Formen","palette":"ocean","paper":{"pattern":"squares","theme":"white"},
+ "elements":[{"type":"title","text":"Formen: Pfad links, nativ rechts"},
+  {"type":"line","x1":100,"y1":260,"x2":500,"y2":260,"color":"#305bb0","width":"medium"},
+  {"type":"line","x1":600,"y1":260,"x2":1000,"y2":260,"color":"#305bb0","width":"medium","native":true},
+  {"type":"rect","x":100,"y":340,"w":400,"h":220,"color":"#1e1b1b"},
+  {"type":"rect","x":600,"y":340,"w":400,"h":220,"color":"#1e1b1b","native":true},
+  {"type":"ellipse","x":100,"y":660,"w":400,"h":220,"color":"#c0392b"},
+  {"type":"ellipse","x":600,"y":660,"w":400,"h":220,"color":"#c0392b","native":true},
+  {"type":"arrow","x1":100,"y1":1000,"x2":500,"y2":1000,"color":"#1e1b1b","width":"medium"},
+  {"type":"arrow","x1":600,"y1":1000,"x2":1000,"y2":1000,"color":"#f7c01d","width":3,"native":true},
+  {"type":"marker","x1":100,"y1":1150,"x2":500,"y2":1150,"size":"small"},
+  {"type":"marker","x1":100,"y1":1220,"x2":500,"y2":1220,"size":"medium"},
+  {"type":"marker","x1":100,"y1":1300,"x2":500,"y2":1300,"size":"large"}]}

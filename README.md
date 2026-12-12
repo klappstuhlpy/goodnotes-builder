@@ -47,6 +47,9 @@ Die komplette Spec-Referenz steht in [`docs/SPEC.md`](docs/SPEC.md).
 | Getippter Seitentext (RTF-Absätze) | funktioniert (Low-Level-CLI) |
 | Handschrift-Striche (Linie, Freihand, Punkt, Rahmen, Ellipse, Pfeil) | in GoodNotes getestet (Pfade, Rahmen, Ellipse, Punkt); gerade Formstriche werden als Pfad ausgegeben |
 | Tabellenraster/Unterstreichungen als Stiftstriche (`decor: pen`) | umgesetzt, Vorschau geprüft; in GoodNotes ungetestet |
+| Seitenformate A3 / A4 / A5 / Letter, hoch und quer, pro Seite (`paper.size`, `orientation`) | Format entschlüsselt, Test in der App steht aus |
+| Textmarker (klein/mittel/groß, beliebige Farbe) | Format entschlüsselt, Test in der App steht aus |
+| Native Formen (Linie, Rechteck, Ellipse) und Pfeile (`native: true`) | Format entschlüsselt, Test in der App steht aus; Formobjekt (Füllung) noch nicht erzeugt |
 | Handschrift aus Text (Hershey-Strichschrift, Element `hand`) | umgesetzt, Vorschau geprüft; **in GoodNotes noch ungetestet** |
 | Papier mit Geometrie der nativen GoodNotes-Papiere (Karo 16 pt, Linien 17,5 pt) | funktioniert (PDF-Hintergrund, pixelgenau verglichen) |
 | Verschiedene Papiere pro Seite (`pagebreak.paper`) | in GoodNotes getestet, funktioniert (auch Seitenreihenfolge) |

@@ -44,9 +44,15 @@ Pro Element überschreibbar: `heading` (`text|pill`), `callout` (`bar|card|baked
 | `dot` | Punkt: `x`, `y` |
 | `rect` / `ellipse` | Umriss (`w?`, `h`), im Fluss oder mit `x,y`-Platz |
 | `hand` | Handschrift aus Text als echte Striche: `text`, `size=40`, `font=rowmans` (auch `futural`, `timesr`, `scripts`, `cursive` …), Standard-Strich `medium` (im `handwritten`-Modus: Text dünn, Überschriften mittel), `wobble?` für leicht unruhige Striche, `smooth=1` (Ecken abrunden, 0 = aus), `color`, `width`, optional `x,y`. Braucht `pip install Hershey-Fonts`. Ä/Ö/Ü = Grundbuchstabe + 2 Punkte, ß = ss |
+| `marker` | Textmarker (halbtransparent, Feld 5=1): `x1,y1,x2,y2` oder `points` oder im Fluss; `size`: `small`=12, `medium`=24, `large`=36; `color` (Standard gelb `#ffff36`) |
 | `arrow` | `x1,y1,x2,y2`, `head=28` |
 
+`"native": true` an `line`, `rect`, `ellipse`, `arrow` erzeugt die nativen GoodNotes-Formobjekte (Formstrich bzw. Pfeil-Objekt mit Pfeilspitze) statt gezeichneter Pfade. In GoodNotes noch ungetestet; Standard sind Pfade.
+
 Stiftelemente sind echte GoodNotes-Handschriftobjekte (radierbar, auswählbar). `width`: `thin` (2.0787), `medium` (5.2), `thick` (10.394) oder Zahl. `color`: Palettenname oder `#rrggbb`. Absolute Elemente (`x1`, `x`, `points`) verbrauchen keinen Platz im Fluss. Papiergeometrie: Karo 16 pt, Linien 17,5 pt (wie die nativen GoodNotes-Papiere).
+
+## Seitenformat (Papier)
+`paper` (Wurzel oder `pagebreak.paper`) akzeptiert `size`: `a3` / `a4` / `a5` / `letter` oder `[Breite_pt, Höhe_pt]` und `orientation`: `portrait` / `landscape`. Fehlt die Angabe, gilt die der vorigen Seite (Start: A4 hochkant). Beispiel: `{"type":"pagebreak","paper":{"pattern":"lines","size":"a4","orientation":"landscape"}}`.
 
 ## Zeichnen und Handschrift (Wurzelfelder)
 | Feld | Wirkung |
