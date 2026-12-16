@@ -1,7 +1,7 @@
 {
   "name": "goodnotes-builder",
   "description": "Erzeugt editierbare .goodnotes-Dateien (Text, Tabellen, Stift, Handschrift, Formen, Papier) aus einer JSON-Spec",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "author": {
     "name": "klappstuhlpy"
   },

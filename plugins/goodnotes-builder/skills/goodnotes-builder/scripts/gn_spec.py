@@ -69,6 +69,7 @@ class Ctx:
         self.pg = 0
         self.sizes = []
         self.handwritten = bool(spec.get("handwritten"))
+        HAND.update(font=spec.get("hand_font"), natural=float(spec.get("hand_natural", 0)), slant=float(spec.get("hand_slant", 0)))
         self.flow = spec.get("text_layout", "flow") == "flow" and not self.handwritten  # flow = body text as typed page text (default); boxes = one movable text box per element
         self.paras = {}; self.flow_closed = set()
         self.text_up = float(spec.get("text_up", 0))  # lift typed text by this many page units (baseline vs. paper ruling); a pagebreak may set its own
@@ -246,22 +247,10 @@ def chaikin(pts, n=2):
     return pts
 
 
-def hand_polylines(text, size, font="futural"):
-    """-> (polylines in px relative to the top-left, width, height); umlauts = base letter + two dots; ß -> ss"""
-    from HersheyFonts import HersheyFonts
-    f = HersheyFonts(); f.load_default_font(font); f.normalize_rendering(size)
-    text = text.replace("ß", "ss"); segs = []; cx = 0.0
-    adv = {}
-    for ch in text:
-        base = UML.get(ch, ch)
-        if base not in adv:
-            ls = list(f.lines_for_text(base)); adv[base] = (ls, max([max(a[0], b[0]) for a, b in ls], default=size * 0.35) + size * 0.08)
-        ls, w = adv[base]
-        for (x1, y1), (x2, y2) in ls: segs.append(((cx + x1, y1), (cx + x2, y2)))
-        if ch in UML:
-            for dx in (0.28, 0.58): segs.append(((cx + w * dx, size * 1.0 - size * 0.06), (cx + w * dx + 0.4, size * 1.0 - size * 0.06 + 0.4)))
-        cx += w
-    # connect consecutive segments into polylines
+HAND = {"font": None, "natural": 0.0, "slant": 0.0}   # defaults from the spec root (hand_font / hand_natural / hand_slant)
+
+
+def _connect(segs):
     lines, cur = [], []
     for a, b in segs:
         if cur and abs(cur[-1][0] - a[0]) < 1e-6 and abs(cur[-1][1] - a[1]) < 1e-6: cur.append(b)
@@ -269,12 +258,37 @@ def hand_polylines(text, size, font="futural"):
             if cur: lines.append(cur)
             cur = [a, b]
     if cur: lines.append(cur)
+    return lines
+
+
+def hand_polylines(text, size, font=None, natural=None, slant=None):
+    """-> (polylines in px, y up from the baseline, width, height); umlauts = base letter + two dots; ss for the sharp s.
+    font: Hershey name (rowmans, futural, scripts, cursive ...) or path to a .ttf/.otf (centre-line extraction, see handfont.py).
+    natural 0..1: per-letter variation (size, baseline, rotation, spacing); slant: extra italic shear (0.2 = ~11 degrees)."""
+    import zlib, handfont
+    font = font or HAND["font"] or "rowmans"; natural = HAND["natural"] if natural is None else natural; slant = HAND["slant"] if slant is None else slant
+    ttf = font.lower().endswith((".ttf", ".otf"))
+    if not ttf:
+        from HersheyFonts import HersheyFonts
+        f = HersheyFonts(); f.load_default_font(font); f.normalize_rendering(size)
+    text = text.replace("ß", "ss"); lines = []; cx = 0.0; rnd = _random.Random(zlib.crc32(text.encode())); cache = {}
+    for ch in text:
+        base = UML.get(ch, ch)
+        if base not in cache:
+            if ttf: ls, adv = handfont.ttf_glyph(font, base, size); cache[base] = (ls, adv + size * 0.04)
+            else:
+                segs = list(f.lines_for_text(base)); cache[base] = (_connect(segs), max([max(a[0], b[0]) for a, b in segs], default=size * 0.35) + size * 0.08)
+        ls, w = cache[base]; ls = [list(l) for l in ls]
+        if ch in UML: ls += [[(w * dx, size * 0.94), (w * dx + 0.4, size * 0.94 + 0.4)] for dx in (0.28, 0.58)]
+        ls, k = handfont.naturalize(ls, w, size, rnd, natural, slant)
+        for l in ls: lines.append([(cx + x, y) for x, y in l])
+        cx += w * k
     return lines, cx, size
 
 
 def render_hand(ctx, el, x, y, w):
-    size = el.get("size", 40); font = el.get("font", "rowmans"); smooth = el.get("smooth", 1); color = el.get("color", "text"); width = el.get("width", "medium")
-    lines, tw, th = hand_polylines(el["text"], size, font)
+    size = el.get("size", 40); font = el.get("font"); smooth = el.get("smooth", 1); color = el.get("color", "text"); width = el.get("width", "medium")
+    lines, tw, th = hand_polylines(el["text"], size, font, el.get("natural"), el.get("slant"))
     x0 = el.get("x", x); y0 = el.get("y", y)
     for n, l in enumerate(lines):
         pts = [(x0 + px, y0 + size - py) for px, py in (chaikin(l, smooth) if smooth else l)]
@@ -290,7 +304,7 @@ def pen_bar(ctx, x1, y1, x2, y2, color, width="thick"):
     add_stroke(ctx, wobble([(x1, y1), (x2, y2)], 0.8, len(ctx.strokes) + 3), color, width)
 
 
-def hand_wrapped(ctx, text, x, y, w, size, color, font="rowmans", width="thin", wobble_amp=0.4, bullet_indent=0):
+def hand_wrapped(ctx, text, x, y, w, size, color, font=None, width="thin", wobble_amp=0.4, bullet_indent=0):
     """Text als Handschrift mit Zeilenumbruch; Rückgabe: Höhe"""
     plain = strip_markup(text).replace("→", "->").replace("–", "-").replace("•", "-"); yy = y
     longest = max([hand_polylines(wd, size, font)[1] for wd in plain.split() if wd] or [0])
@@ -313,7 +327,7 @@ FLOW_TYPES = ("title", "heading", "text", "callout")
 
 def flow_ok(ctx, el):
     """typed page text is used for plain text elements that are not pinned (x/y/w), not in a row, and only until the first non-text element of the page"""
-    return (ctx.flow and el["type"] in FLOW_TYPES and ctx.pg not in ctx.flow_closed and el.get("mode") != "box"
+    return (ctx.flow and el["type"] in FLOW_TYPES and ctx.pg not in ctx.flow_closed and el.get("mode") != "box" and not el.get("handwritten")
             and not ({"x", "y", "w"} & set(el)))
 
 
@@ -374,7 +388,7 @@ def render(ctx, el, x, y, w):
     if t == "spacer": return el.get("h", 30)
     if t == "hand": return render_hand(ctx, el, x, y, w)
     if t in ("line", "underline", "pen", "dot", "rect", "ellipse", "arrow", "marker"): return render_pen(ctx, el, x, y, w)
-    if ctx.handwritten and t in ("title", "heading", "text", "callout"):
+    if el.get("handwritten", ctx.handwritten) and t in ("title", "heading", "text", "callout"):
         c = ctx.col(el.get("color"), "primary" if t != "text" else "text")
         if t == "title":
             h = hand_wrapped(ctx, el["text"], x, y, w, el.get("size", 48) * 1.0, c, width="medium"); pen_bar(ctx, x + 6, y + h, x + 6 + el.get("bar", 260), y + h, c); h += 14
@@ -459,13 +473,13 @@ def render_table_boxes(ctx, el, x, y, w):
     tot = sum(weights); cw = [w * v / tot for v in weights]; yy = y; ys = [y]
     for ri, r in enumerate(rows):
         hd = ri == 0 and head
-        if ctx.handwritten:
+        if el.get("handwritten", ctx.handwritten):
             if ri == 0:  # einheitliche Schriftgröße für die ganze Tabelle: so klein, dass das längste Wort jeder Spalte passt
                 fit = 1.0
                 for i in range(ncol):
                     for rr in rows:
                         for wd in strip_markup(str(rr[i])).split():
-                            lw = hand_polylines(wd, size * 1.3, "rowmans")[1]
+                            lw = hand_polylines(wd, size * 1.3)[1]
                             if lw > cw[i] - 22: fit = min(fit, (cw[i] - 22) / lw)
                 fit = max(fit, 0.55)
             hs = []; xx = x
@@ -606,7 +620,7 @@ def verify(path):
 def main():
     if "--version" in sys.argv:
         vp = os.path.join(HERE, "..", "VERSION"); print(open(vp).read().strip() if os.path.exists(vp) else "unbekannt"); return
-    ap = argparse.ArgumentParser(); ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--preview"); ap.add_argument("--mode", choices=["editable", "card", "baked"], help="editable (default): all text in movable boxes; card: tinted cards behind boxes; baked: text inside pictures")
+    ap = argparse.ArgumentParser(); ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--preview"); ap.add_argument("--export-pdf", metavar="OUT.pdf", help="additionally export the finished file as PDF (gn_pdf.py)"); ap.add_argument("--mode", choices=["editable", "card", "baked"], help="editable (default): all text in movable boxes; card: tinted cards behind boxes; baked: text inside pictures")
     a = ap.parse_args(); spec = json.load(open(a.spec, encoding="utf-8")); spec["mode"] = a.mode or spec.get("mode", "editable"); ctx = Ctx(spec); ctx.base = os.path.dirname(os.path.abspath(a.spec))
     global PW, PH
     m = spec.get("margin", 60); gap = spec.get("gap", 24); top = spec.get("top", m); y = top; ends = []; page_paper_spec = {}
@@ -660,6 +674,7 @@ def main():
     for i, e in enumerate(ends):
         if e > ctx.sizes[i]["uh"]: print("WARNUNG: Seite %d: Inhalt (%.0f) länger als die Seite (%.0f) - 'pagebreak' einfügen" % (i + 1, e, ctx.sizes[i]["uh"]))
     errs = verify(a.out); print("Selbsttest:", "OK" if not errs else errs)
+    if a.export_pdf: sys.path.insert(0, HERE); import gn_pdf; gn_pdf.export(a.out, a.export_pdf)
     if a.preview: print("Vorschau:", ", ".join(preview(ctx, pdf, a.preview)))
 
 

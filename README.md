@@ -2,7 +2,7 @@
 
 # goodnotes-builder
 
-Version 0.5.3 · [Changelog](CHANGELOG.md) · Release: `python tools/bump_version.py patch|minor|major`
+Version 0.6.0 · [Changelog](CHANGELOG.md) · Release: `python tools/bump_version.py patch|minor|major`
 
 Erzeugt **`.goodnotes`-Dateien** (GoodNotes-Notizbücher) aus einer kleinen JSON-Beschreibung – mit Papier (Karo, Linien, Punkte, Farbthemen), **editierbaren, verschiebbaren Textfeldern** in mehreren Farben (fett, kursiv, unterstrichen, durchgestrichen, Größen), Tabellen, Bildern und **mehreren Seiten**.
 
@@ -58,6 +58,8 @@ Die komplette Spec-Referenz steht in [`plugins/goodnotes-builder/skills/goodnote
 | Handschrift aus Text (Hershey-Strichschrift, Element `hand`) | umgesetzt, Vorschau geprüft; **in GoodNotes noch ungetestet** |
 | Papier mit Geometrie der nativen GoodNotes-Papiere (Karo 16 pt, Linien 17,5 pt) | funktioniert (PDF-Hintergrund, pixelgenau verglichen) |
 | Verschiedene Papiere pro Seite (`pagebreak.paper`) | in GoodNotes getestet, funktioniert (auch Seitenreihenfolge) |
+| Export .goodnotes → PDF (`gn_pdf.py`, `--export-pdf`) | funktioniert für Dateien dieses Builders; Seitentext-Position geschätzt |
+| Handschrift: eigene TTF-Schriften, natürliche Variation, pro Element mischbar | umgesetzt, Vorschau geprüft; in GoodNotes ungetestet |
 | 8-Byte-Prüfwert im Textfeld | Algorithmus unbekannt, Zufallswert wird akzeptiert |
 
 ## Projektstruktur

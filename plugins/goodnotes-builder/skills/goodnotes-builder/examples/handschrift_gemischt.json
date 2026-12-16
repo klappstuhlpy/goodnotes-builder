@@ -1,0 +1,9 @@
+{"title": "Handschrift gemischt", "palette": "ocean", "paper": {"pattern": "lines", "theme": "yellow"},
+ "hand_natural": 0.8, "hand_slant": 0.12,
+ "elements": [
+  {"type": "title", "text": "Gemischte Notizen", "sub": "Überschrift per Hand, Text getippt"},
+  {"type": "heading", "text": "Wichtig!", "handwritten": true, "color": "red", "size": 34},
+  {"type": "hand", "text": "Das schreibe ich mit der Hand", "size": 34, "font": "scripts", "color": "primary"},
+  {"type": "text", "text": "Dieser Absatz ist normaler, editierbarer Text.", "mode": "box", "x": 60, "y": 420, "w": 900},
+  {"type": "text", "text": "Und dieser Absatz ist handschriftlich, mit natürlicher Variation.", "handwritten": true, "size": 26, "x": 60, "y": 520, "w": 900}
+ ]}

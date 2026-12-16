@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
+### Added
+- PDF export: `scripts/gn_pdf.py IN.goodnotes OUT.pdf` and `gn_spec.py --export-pdf` (strokes, shapes, highlighter, arrows, text boxes, images, typed page text on the paper PDF).
+- Handwriting: own fonts from `.ttf`/`.otf` (`font` / `hand_font`, centre-line extraction), natural variation (`natural`, `slant`), handwriting per element (`handwritten: true` on title/heading/text/callout/table).
+- Example `handschrift_gemischt`; dependency `pypdf`.
+
 ## [0.5.3] - 2026-12-16
 
 ### Changed
@@ -67,7 +74,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - Initial release: `.goodnotes` generator from a JSON spec (text boxes, tables, images, multiple pages, paper patterns) and format documentation.
 
-[Unreleased]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.0...v0.5.1

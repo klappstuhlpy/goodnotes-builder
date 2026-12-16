@@ -3,7 +3,7 @@ name: goodnotes-builder
 description: Erzeugt .goodnotes-Dateien (GoodNotes-Notizbuch, 1..n Seiten, A3/A4/A5/Letter) aus einer JSON-Spec - mit Papier (Karo/Linien/Punkte, Farbthemen), Titeln, Überschriften, Info-Boxen, verschiebbaren mehrfarbigen Textfeldern (fett/kursiv/unterstrichen/durchgestrichen), Tabellen, Bildern und mehreren Seiten. Nutzen bei "mach mir eine GoodNotes-Datei / Hefteintrag für GoodNotes".
 ---
 # goodnotes-builder (reverse-engineered, Format Version 24)
-Version: 0.5.3
+Version: 0.6.0
 
 ## Schnellstart
 1. Spec schreiben (siehe `examples/minimal.json`, `examples/lernplan.json`).
@@ -40,6 +40,7 @@ Farben: Namen der Palette (primary, green, red, orange, purple, teal, text, mute
 Struktur-Tipp A4: Titel -> 2 Callouts nebeneinander -> Heading + Grafik -> Tabelle -> Kritik-Callout; Text kurz halten (Schrift 21-24).
 
 ## Weitere Werkzeuge
+- `scripts/gn_pdf.py IN.goodnotes OUT.pdf` bzw. `gn_spec.py ... --export-pdf OUT.pdf`: PDF-Export (Papier + Striche + Text). Handschrift: `hand_font` (Hershey oder .ttf), `hand_natural`, `hand_slant`, pro Element `handwritten` (siehe docs/SPEC.md).
 - `scripts/paper.py OUT.pdf --pattern squares --theme yellow --spacing 14.17`: nur Papier (A4-PDF).
 - `scripts/build_goodnotes.py`: Low-Level-CLI: `OUT --title T [--pdf p.pdf] [--text paragraphs.json] [--boxes boxes.json] [--images images.json]`. `--text` = getippte, editierbare RTF-Absätze mit Farbe/Fett: `{"runs":[{"t":"..","color":"#b71c1c","b":true}],"style":"h|s|p|b"}` (h=34pt fett, s=Zwischenüberschrift, p=normal, b=Bullet, "" = Leerzeile). Nur dort geht Fett/gemischte Farbe im selben Absatz; Textfelder haben genau einen Stil.
 - Papier ist ein PDF-Hintergrund (nicht editierbar, wird in GoodNotes als Papier behandelt).

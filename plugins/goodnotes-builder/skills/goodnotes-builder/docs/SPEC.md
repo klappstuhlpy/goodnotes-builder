@@ -1,7 +1,7 @@
 # Spec-Referenz (`gn_spec.py`)
 
 ```
-python3 scripts/gn_spec.py spec.json OUT.goodnotes [--preview vorschau.png] [--mode editable|card|baked]
+python scripts/gn_spec.py spec.json OUT.goodnotes [--preview vorschau.png] [--export-pdf OUT.pdf] [--mode editable|card|baked]
 ```
 
 ## Wurzel
@@ -53,6 +53,17 @@ Stiftelemente sind echte GoodNotes-Handschriftobjekte (radierbar, auswählbar). 
 
 ## Seitenformat (Papier)
 `paper` (Wurzel oder `pagebreak.paper`) akzeptiert `size`: `a3` / `a4` / `a5` / `letter` oder `[Breite_pt, Höhe_pt]` und `orientation`: `portrait` / `landscape`. Fehlt die Angabe, gilt die der vorigen Seite (Start: A4 hochkant). Beispiel: `{"type":"pagebreak","paper":{"pattern":"lines","size":"a4","orientation":"landscape"}}`.
+
+## Handschrift erweitern
+| Feld | Wirkung |
+|---|---|
+| Wurzel `hand_font` | Standardschrift für alle Handschrift: Hershey-Name (`rowmans`, `scripts`, `cursive` …) oder Pfad zu einer `.ttf`/`.otf` (Mittellinie wird per Skelettierung aus den Glyphen gewonnen, am besten mit dünnen Handschrift-Schriften; Elemente können `font` überschreiben) |
+| Wurzel/Element `hand_natural` / `natural` (0..1) | Variation pro Buchstabe (Größe, Grundlinie, Drehung, Abstand), damit es nicht gesetzt wirkt |
+| Wurzel/Element `hand_slant` / `slant` | zusätzliche Schräglage (0.2 ≈ 11°) |
+| Element `"handwritten": true/false` an `title`, `heading`, `text`, `callout`, `table` | Handschrift nur für dieses Element (überschreibt das Wurzelfeld); der Rest bleibt getippt. Ein handschriftliches Element beendet den Seitentext-Fluss wie jedes Nicht-Text-Element |
+
+## Export als PDF
+`python scripts/gn_pdf.py IN.goodnotes OUT.pdf` oder `gn_spec.py spec.json OUT.goodnotes --export-pdf OUT.pdf`. Liest die .goodnotes-Datei und zeichnet jede Seite auf ihr Papier-PDF: Stiftstriche, Formen, Textmarker, Pfeile, Textfelder, Bilder, getippter Seitentext. Zuverlässig für Dateien dieses Builders; bei fremden GoodNotes-Dateien werden unbekannte Records übersprungen (Warnung), der getippte Seitentext wird geschätzt positioniert. Braucht `pypdf`.
 
 ## Zeichnen und Handschrift (Wurzelfelder)
 | Feld | Wirkung |
