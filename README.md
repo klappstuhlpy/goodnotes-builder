@@ -2,7 +2,7 @@
 
 # goodnotes-builder
 
-Version 0.5.2 · [Changelog](CHANGELOG.md) · Release: `python tools/bump_version.py patch|minor|major`
+Version 0.5.3 · [Changelog](CHANGELOG.md) · Release: `python tools/bump_version.py patch|minor|major`
 
 Erzeugt **`.goodnotes`-Dateien** (GoodNotes-Notizbücher) aus einer kleinen JSON-Beschreibung – mit Papier (Karo, Linien, Punkte, Farbthemen), **editierbaren, verschiebbaren Textfeldern** in mehreren Farben (fett, kursiv, unterstrichen, durchgestrichen, Größen), Tabellen, Bildern und **mehreren Seiten**.
 
@@ -10,19 +10,19 @@ Das Dateiformat ist nicht dokumentiert und wurde **per Reverse Engineering** aus
 
 | Seite 1 | Seite 2 |
 |---|---|
-| ![Seite 1](plugins/goodnotes-builder/skills/goodnotes-builder/docs/img/hefteintrag_seite1.png) | ![Seite 2](plugins/goodnotes-builder/skills/goodnotes-builder/docs/img/hefteintrag_seite2.png) |
+| ![Seite 1](plugins/goodnotes-builder/skills/goodnotes-builder/docs/img/lernplan_seite1.png) | ![Seite 2](plugins/goodnotes-builder/skills/goodnotes-builder/docs/img/lernplan_seite2.png) |
 
-*(Näherungsvorschau des Generators; fertige Datei: [`plugins/goodnotes-builder/skills/goodnotes-builder/examples/Hefteintrag.goodnotes`](plugins/goodnotes-builder/skills/goodnotes-builder/examples/Hefteintrag.goodnotes). In GoodNotes getestet: Import, mehrere Seiten, Farben, Fett/Kursiv, verschiebbare Textfelder.)*
+*(Näherungsvorschau des Generators; fertige Datei: [`plugins/goodnotes-builder/skills/goodnotes-builder/examples/Lernplan.goodnotes`](plugins/goodnotes-builder/skills/goodnotes-builder/examples/Lernplan.goodnotes). In GoodNotes getestet: Import, mehrere Seiten, Farben, Fett/Kursiv, verschiebbare Textfelder.)*
 
 ## Schnellstart
 
 ```bash
 pip install -r plugins/goodnotes-builder/skills/goodnotes-builder/requirements.txt   # Pillow, reportlab, Hershey-Fonts
 # optional: poppler (pdftoppm) für Vorschaubild/Vorschau-Hintergrund; ohne poppler läuft alles, nur ohne diese Bilder
-python plugins/goodnotes-builder/skills/goodnotes-builder/scripts/gn_spec.py plugins/goodnotes-builder/skills/goodnotes-builder/examples/hefteintrag.json Hefteintrag.goodnotes --preview vorschau.png
+python plugins/goodnotes-builder/skills/goodnotes-builder/scripts/gn_spec.py plugins/goodnotes-builder/skills/goodnotes-builder/examples/lernplan.json Lernplan.goodnotes --preview vorschau.png
 ```
 
-Dann `Hefteintrag.goodnotes` in GoodNotes importieren (Datei öffnen / „In GoodNotes öffnen“).
+Dann `Lernplan.goodnotes` in GoodNotes importieren (Datei öffnen / „In GoodNotes öffnen“).
 `vorschau_1.png`, `vorschau_2.png` zeigen das Layout vorab; Warnungen (Überlappung, außerhalb der Seite) werden im Terminal ausgegeben.
 
 Minimalbeispiel:
@@ -80,7 +80,7 @@ SKILL.md                   Anleitung, damit Claude (Skills) das Tool direkt benu
 
 ## Als Claude-Skill
 
-Das Repo ist zugleich ein Claude-Marketplace (`.claude-plugin/marketplace.json`) mit dem Plugin `goodnotes-builder` (Skill unter `plugins/goodnotes-builder/skills/goodnotes-builder/SKILL.md`). In Claude: Plugins → Marketplace hinzufügen → `klappstuhlpy/goodnotes-builder`, dann das Plugin installieren. Danach z. B. „Mach mir einen Hefteintrag zu … als GoodNotes-Datei“.
+Das Repo ist zugleich ein Claude-Marketplace (`.claude-plugin/marketplace.json`) mit dem Plugin `goodnotes-builder` (Skill unter `plugins/goodnotes-builder/skills/goodnotes-builder/SKILL.md`). In Claude: Plugins → Marketplace hinzufügen → `klappstuhlpy/goodnotes-builder`, dann das Plugin installieren. Danach z. B. „Mach mir einen Lernplan für die Klausurphase als GoodNotes-Datei“.
 
 ## Tests
 

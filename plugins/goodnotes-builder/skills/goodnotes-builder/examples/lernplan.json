@@ -1,0 +1,160 @@
+{
+ "title": "Lernplan Klausurphase",
+ "palette": "sunset",
+ "gap": 20,
+ "paper": {
+  "pattern": "dots",
+  "theme": "yellow"
+ },
+ "elements": [
+  {
+   "type": "title",
+   "text": "Lernplan Klausurphase",
+   "sub": "3 Wochen · 25 Min Fokus, 5 Min Pause"
+  },
+  {
+   "type": "row",
+   "gap": 34,
+   "items": [
+    {
+     "type": "callout",
+     "title": "Ziele",
+     "color": "green",
+     "text": "**Mathe:** Analysis sicher, Ø 2,0\n**Englisch:** Essay in 40 Min\n**Bio:** Genetik {green|**komplett**} wiederholt"
+    },
+    {
+     "type": "callout",
+     "title": "Regeln",
+     "color": "orange",
+     "text": "Handy in einen *anderen* Raum\nErst Aufgaben, dann Theorie\n__Jeden Abend__ 10 Min Rückblick"
+    }
+   ]
+  },
+  {
+   "type": "heading",
+   "text": "Wochenübersicht",
+   "color": "primary"
+  },
+  {
+   "type": "table",
+   "col_widths": [
+    150,
+    230,
+    230,
+    230
+   ],
+   "rows": [
+    [
+     "",
+     "{orange|**Woche 1**}",
+     "{orange|**Woche 2**}",
+     "{orange|**Woche 3**}"
+    ],
+    [
+     "Mo",
+     "Mathe: Ableitungen",
+     "Mathe: Integrale",
+     "Mathe: Probeklausur"
+    ],
+    [
+     "Di",
+     "Englisch: Vokabeln",
+     "Englisch: Essay üben",
+     "Englisch: Probeessay"
+    ],
+    [
+     "Mi",
+     "Bio: Zellbiologie",
+     "Bio: Genetik",
+     "Bio: Evolution"
+    ],
+    [
+     "Do",
+     "Wiederholen",
+     "Wiederholen",
+     "{red|**Klausur Mathe**}"
+    ],
+    [
+     "Fr",
+     "{green|frei}",
+     "{green|frei}",
+     "Fehleranalyse"
+    ]
+   ]
+  },
+  {
+   "type": "pagebreak",
+   "paper": {
+    "pattern": "lines",
+    "theme": "yellow"
+   }
+  },
+  {
+   "type": "title",
+   "text": "Tagesplan",
+   "sub": "Vorlage zum Ausfüllen",
+   "bar": 180
+  },
+  {
+   "type": "callout",
+   "title": "Top 3 des Tages",
+   "color": "orange",
+   "text": "1.\n2.\n3."
+  },
+  {
+   "type": "heading",
+   "text": "Fokusblöcke",
+   "color": "primary"
+  },
+  {
+   "type": "table",
+   "col_widths": [
+    180,
+    300,
+    300
+   ],
+   "rows": [
+    [
+     "Zeit",
+     "{orange|**Fach**}",
+     "{orange|**Aufgabe**}"
+    ],
+    [
+     "16:00",
+     "",
+     ""
+    ],
+    [
+     "16:30",
+     "",
+     ""
+    ],
+    [
+     "17:00",
+     "",
+     ""
+    ],
+    [
+     "17:30",
+     "",
+     ""
+    ],
+    [
+     "18:00",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "type": "heading",
+   "text": "Rückblick",
+   "color": "green"
+  },
+  {
+   "type": "text",
+   "text": "Was lief gut? Was ändere ich morgen?",
+   "size": 22
+  }
+ ]
+}

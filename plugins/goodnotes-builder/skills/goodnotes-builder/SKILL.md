@@ -3,10 +3,10 @@ name: goodnotes-builder
 description: Erzeugt .goodnotes-Dateien (GoodNotes-Notizbuch, 1..n Seiten, A3/A4/A5/Letter) aus einer JSON-Spec - mit Papier (Karo/Linien/Punkte, Farbthemen), Titeln, Überschriften, Info-Boxen, verschiebbaren mehrfarbigen Textfeldern (fett/kursiv/unterstrichen/durchgestrichen), Tabellen, Bildern und mehreren Seiten. Nutzen bei "mach mir eine GoodNotes-Datei / Hefteintrag für GoodNotes".
 ---
 # goodnotes-builder (reverse-engineered, Format Version 24)
-Version: 0.5.2
+Version: 0.5.3
 
 ## Schnellstart
-1. Spec schreiben (siehe `examples/minimal.json`, `examples/hefteintrag.json`).
+1. Spec schreiben (siehe `examples/minimal.json`, `examples/lernplan.json`).
 2. `python scripts/gn_spec.py spec.json OUT.goodnotes --preview vorschau.png [--mode editable|card|baked]`
 3. Vorschau ansehen (PNG, näherungsweise Layout), Warnungen (Überlappung / außerhalb der Seite / zu lang) beheben, dann `OUT.goodnotes` ausliefern.
 Der Selbsttest ("Selbsttest: OK") prüft nur die Dateistruktur, NICHT den GoodNotes-Import. Dem Nutzer immer sagen: Import ist in der App zu testen.
