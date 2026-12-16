@@ -365,6 +365,8 @@ def textbox_events(page=None):
 
 
 def make_thumbnail(pdf, out):
+    if not shutil.which("pdftoppm"):  # poppler missing (typical on Windows): keep the template thumbnail
+        print("Hinweis: pdftoppm (poppler) nicht gefunden - Vorschaubild der Vorlage bleibt erhalten", file=sys.stderr); return
     tmp = tempfile.mkdtemp()
     subprocess.run(["pdftoppm", "-r", "60", "-jpeg", "-singlefile", pdf, os.path.join(tmp, "t")], check=True)
     from PIL import Image

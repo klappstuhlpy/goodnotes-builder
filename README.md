@@ -1,6 +1,8 @@
+<p align="center"><img src="assets/logo.png" alt="goodnotes-builder Logo" width="160"></p>
+
 # goodnotes-builder
 
-Version 0.5.0 · [Changelog](CHANGELOG.md) · Release: `python3 tools/bump_version.py patch|minor|major`
+Version 0.5.2 · [Changelog](CHANGELOG.md) · Release: `python tools/bump_version.py patch|minor|major`
 
 Erzeugt **`.goodnotes`-Dateien** (GoodNotes-Notizbücher) aus einer kleinen JSON-Beschreibung – mit Papier (Karo, Linien, Punkte, Farbthemen), **editierbaren, verschiebbaren Textfeldern** in mehreren Farben (fett, kursiv, unterstrichen, durchgestrichen, Größen), Tabellen, Bildern und **mehreren Seiten**.
 
@@ -15,8 +17,9 @@ Das Dateiformat ist nicht dokumentiert und wurde **per Reverse Engineering** aus
 ## Schnellstart
 
 ```bash
-pip install -r requirements.txt     # Pillow, reportlab (zusätzlich: poppler / pdftoppm)
-python3 plugins/goodnotes-builder/skills/goodnotes-builder/scripts/gn_spec.py plugins/goodnotes-builder/skills/goodnotes-builder/examples/hefteintrag.json Hefteintrag.goodnotes --preview vorschau.png
+pip install -r plugins/goodnotes-builder/skills/goodnotes-builder/requirements.txt   # Pillow, reportlab, Hershey-Fonts
+# optional: poppler (pdftoppm) für Vorschaubild/Vorschau-Hintergrund; ohne poppler läuft alles, nur ohne diese Bilder
+python plugins/goodnotes-builder/skills/goodnotes-builder/scripts/gn_spec.py plugins/goodnotes-builder/skills/goodnotes-builder/examples/hefteintrag.json Hefteintrag.goodnotes --preview vorschau.png
 ```
 
 Dann `Hefteintrag.goodnotes` in GoodNotes importieren (Datei öffnen / „In GoodNotes öffnen“).
@@ -60,9 +63,12 @@ Die komplette Spec-Referenz steht in [`plugins/goodnotes-builder/skills/goodnote
 ## Projektstruktur
 
 ```
+assets/logo.png            Logo (Plugin-Icon: plugins/goodnotes-builder/assets/icon.png)
 scripts/gn_spec.py         JSON-Spec -> .goodnotes (Layout, Markup, Vorschau, Selbsttest)
 scripts/build_goodnotes.py Low-Level-Builder (Protobuf-Records, LZ4-Blobs, Events, Seiten)
 scripts/paper.py           Papier-Generator (A4-PDF)
+scripts/build_page.py      älterer Einstiegspunkt (Karten/Boxen-Spec), gn_spec.py bevorzugen
+scripts/assets.py          Hilfsfunktionen für Bilder/Zierlinien
 template/                  Referenzdaten aus einer leeren GoodNotes-Datei + Ereignisbausteine
 examples/                  Beispiel-Specs und fertige Beispieldatei
 docs/SPEC.md               Spec-Referenz
@@ -79,7 +85,7 @@ Das Repo ist zugleich ein Claude-Marketplace (`.claude-plugin/marketplace.json`)
 ## Tests
 
 ```bash
-python3 plugins/goodnotes-builder/skills/goodnotes-builder/tests/smoke.py
+python plugins/goodnotes-builder/skills/goodnotes-builder/tests/smoke.py
 ```
 
 Der Test prüft nur die **Dateistruktur**, nicht den Import in GoodNotes – den muss man in der App prüfen.

@@ -52,7 +52,7 @@ def main():
     cmd = [sys.executable, os.path.join(HERE, "build_goodnotes.py"), out, "--title", spec.get("title", "Notizen")]
     if cmd_pdf: cmd += ["--pdf", cmd_pdf]
     if boxes: bp = os.path.join(tmp, "boxes.json"); json.dump(boxes, open(bp, "w", encoding="utf-8")); cmd += ["--boxes", bp]
-    if images: ip = os.path.join(tmp, "images.json"); json.dump(images, open(ip, "w")); cmd += ["--images", ip]
+    if images: ip = os.path.join(tmp, "images.json"); json.dump(images, open(ip, "w", encoding="utf-8")); cmd += ["--images", ip]
     if spec.get("paragraphs"): pp = os.path.join(tmp, "paras.json"); json.dump(spec["paragraphs"], open(pp, "w", encoding="utf-8")); cmd += ["--text", pp]
     subprocess.run(cmd, check=True)
 

@@ -1,9 +1,19 @@
 {
   "name": "goodnotes-builder",
-  "description": "Erzeugt editierbare .goodnotes-Dateien aus einer JSON-Spec",
-  "version": "0.5.1",
+  "description": "Erzeugt editierbare .goodnotes-Dateien (Text, Tabellen, Stift, Handschrift, Formen, Papier) aus einer JSON-Spec",
+  "version": "0.5.2",
   "author": {
     "name": "klappstuhlpy"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "homepage": "https://github.com/klappstuhlpy/goodnotes-builder",
+  "repository": "https://github.com/klappstuhlpy/goodnotes-builder",
+  "keywords": [
+    "goodnotes",
+    "notes",
+    "ipad",
+    "pdf",
+    "handwriting",
+    "skill"
+  ]
 }

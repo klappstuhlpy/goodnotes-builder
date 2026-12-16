@@ -2,12 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as interpreted for a website.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-16
+
 ### Added
+- Logo (`assets/logo.png`) in README and plugin icon (`plugins/goodnotes-builder/assets/icon.png`); plugin and marketplace metadata (homepage, repository, keywords).
 - `text_up` (root or per `pagebreak`): lifts typed page text by page units, to align the baseline with the paper ruling.
+
+### Fixed
+- Windows: `pages.json`/`images.json` are written as UTF-8 (umlauts crashed the build); missing `pdftoppm` (poppler) no longer aborts the build or the preview.
+- `.gitignore`: example `.goodnotes` files are un-ignored with a path-independent pattern.
+- README: stale version, wrong `requirements.txt` path, `python3` -> `python`.
 
 ## [0.5.1] - 2026-12-12
 
@@ -54,7 +62,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - Initial release: `.goodnotes` generator from a JSON spec (text boxes, tables, images, multiple pages, paper patterns) and format documentation.
 
-[Unreleased]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/klappstuhlpy/goodnotes-builder/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.5.0
 [0.4.0]: https://github.com/klappstuhlpy/goodnotes-builder/releases/tag/v0.4.0

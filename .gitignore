@@ -2,4 +2,4 @@ __pycache__/
 *.pyc
 out/
 *.goodnotes
-!examples/*.goodnotes
+!**/examples/*.goodnotes

@@ -1,13 +1,13 @@
 ---
 name: goodnotes-builder
-description: Erzeugt .goodnotes-Dateien (GoodNotes-Notizbuch, 1..n Seiten A4) aus einer JSON-Spec - mit Papier (Karo/Linien/Punkte, Farbthemen), Titeln, Überschriften, Info-Boxen, verschiebbaren mehrfarbigen Textfeldern (fett/kursiv/unterstrichen/durchgestrichen), Tabellen, Bildern und mehreren Seiten. Nutzen bei "mach mir eine GoodNotes-Datei / Hefteintrag für GoodNotes".
+description: Erzeugt .goodnotes-Dateien (GoodNotes-Notizbuch, 1..n Seiten, A3/A4/A5/Letter) aus einer JSON-Spec - mit Papier (Karo/Linien/Punkte, Farbthemen), Titeln, Überschriften, Info-Boxen, verschiebbaren mehrfarbigen Textfeldern (fett/kursiv/unterstrichen/durchgestrichen), Tabellen, Bildern und mehreren Seiten. Nutzen bei "mach mir eine GoodNotes-Datei / Hefteintrag für GoodNotes".
 ---
 # goodnotes-builder (reverse-engineered, Format Version 24)
-Version: 0.5.1
+Version: 0.5.2
 
 ## Schnellstart
 1. Spec schreiben (siehe `examples/minimal.json`, `examples/hefteintrag.json`).
-2. `python3 scripts/gn_spec.py spec.json OUT.goodnotes --preview vorschau.png [--mode editable|card|baked]`
+2. `python scripts/gn_spec.py spec.json OUT.goodnotes --preview vorschau.png [--mode editable|card|baked]`
 3. Vorschau ansehen (PNG, näherungsweise Layout), Warnungen (Überlappung / außerhalb der Seite / zu lang) beheben, dann `OUT.goodnotes` ausliefern.
 Der Selbsttest ("Selbsttest: OK") prüft nur die Dateistruktur, NICHT den GoodNotes-Import. Dem Nutzer immer sagen: Import ist in der App zu testen.
 
@@ -62,4 +62,4 @@ Struktur-Tipp A4: Titel -> 2 Callouts nebeneinander -> Heading + Grafik -> Tabel
 Format: FORMAT.md.
 
 ## Versionierung (für Claude: bei jeder Änderung am Repo)
-SemVer, Quelle `VERSION` im Repo-Wurzelverzeichnis. Jede Änderung: Eintrag unter `[Unreleased]` in `CHANGELOG.md` (Keep a Changelog: Added/Changed/Fixed/Removed), vor dem Push `python3 tools/bump_version.py patch|minor|major` (Fix / neue Funktion / Bruch), dann committen. `python3 scripts/gn_spec.py --version` zeigt die Version.
+SemVer, Quelle `VERSION` im Repo-Wurzelverzeichnis. Jede Änderung: Eintrag unter `[Unreleased]` in `CHANGELOG.md` (Keep a Changelog: Added/Changed/Fixed/Removed), vor dem Push `python tools/bump_version.py patch|minor|major` (Fix / neue Funktion / Bruch), dann committen. `python scripts/gn_spec.py --version` zeigt die Version.

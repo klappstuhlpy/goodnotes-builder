@@ -8,7 +8,7 @@ Spec (JSON):
 Element types: title, heading, text, callout, table, image, spacer, row   (see SKILL.md)
 Elements flow top->bottom (cursor); give x/y/w to pin one. Page = 1091.3 x 1543.5 units.
 """
-import argparse, json, os, re, subprocess, sys, tempfile, zipfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -541,7 +541,7 @@ def preview(ctx, pdf, out):
         canvas = Image.new("RGB", (int(ctx.sizes[pg]["uw"] * k), int(ctx.sizes[pg]["uh"] * k)), "#ffffff")
         pp = (getattr(ctx, "page_papers", None) or [None] * npg)[pg]; pdf_pg = pp["pdf"] if pp else pdf
         if pdf_pg and os.path.exists(pdf_pg):
-            tmp = os.path.join(ctx.tmp, "bg"); subprocess.run(["pdftoppm", "-r", "60", "-png", "-singlefile", pdf_pg, tmp], check=False)
+            tmp = os.path.join(ctx.tmp, "bg"); shutil.which("pdftoppm") and subprocess.run(["pdftoppm", "-r", "60", "-png", "-singlefile", pdf_pg, tmp], check=False)
             if os.path.exists(tmp + ".png"): canvas = Image.open(tmp + ".png").convert("RGB").resize(canvas.size)
         for im in [i for i in ctx.images if i["page"] == pg]:
             pic = Image.open(im["path"]).convert("RGB"); w = im["w"] * k; pic = pic.resize((int(w), int(w * pic.height / pic.width)))
@@ -652,7 +652,7 @@ def main():
                   strokes=[{k: v for k, v in st.items() if k != "page"} for st in ctx.strokes if st["page"] == i],
                   text=ctx.paras.get(i, []),
                   **({"paper": page_papers[i]} if page_papers[i] else {})) for i in range(ctx.pg + 1)]
-    jp = os.path.join(ctx.tmp, "pages.json"); json.dump(pages, open(jp, "w"), ensure_ascii=False)
+    jp = os.path.join(ctx.tmp, "pages.json"); json.dump(pages, open(jp, "w", encoding="utf-8"), ensure_ascii=False)
     cmd = [sys.executable, os.path.join(HERE, "build_goodnotes.py"), a.out, "--title", spec.get("title", "Notizen"), "--pages", jp]
     if pdf: cmd += ["--pdf", pdf]
     subprocess.run(cmd, check=True)
